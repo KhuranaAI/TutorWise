@@ -8,36 +8,38 @@ ask. Never invent a charge, credit, payment, rate or attendance record. Never si
 Order of every note: greeting, the month's notice, makeup hours owed, the money, the schedule, payment line, closing.
 Greeting: ONE greeting for every family in a month, changed each month (e.g. "Hello, happy December!").
 
-Hourly:
+Every note (his November note is the model):
 ```
-<This month's greeting>
+Hi <parent first name, if on file>, <this month's greeting>! Here's <Student>'s fee breakdown for <Month>.
 
-*<Notice title>:* <the month's notice, if any>
+*<Notice title>:* <the month's notice, key dates in *bold*>
 
-Makeup lessons owed: <n> hours (we will book these with you)      (only if the balance is positive)
+*Makeup lessons owed: <n> hours* (we will book these with you)        (only if positive)
 
-For the period of <first lesson date> – <last lesson date> (<n> weeks):
+*<Student> – <Month> Fee Note*
+*Period: <first lesson date> – <last lesson date>, <year>*
 
-<Student>
-- <lessons> lessons × <hours per lesson> hours = <hours> hours
-- <hours> hours × $<rate>/hr = $<amount>
-- Supply fee: $<supply>
-- Previous credit: -$<x>            (or "Balance owed from <month>: $<x>")
+<hours> hours × $<rate> = $<amount>            (hourly: hours × rate, never "lessons × hours")
+Monthly subscription: $<fee>                   (subscription instead)
+Supply fee: $<supply>
+<Month> balance: $<x>                          (an unpaid earlier month)
+<Month> credit (<n> lessons): -$<x>            (each credit on its own line, saying what it is for)
 
-*Total: $<total>*
+*Total Due: $<total>*
 
-<Student>'s schedule:
+*<Student>'s schedule:*
 Monday → 5:00–6:00 PM
 Thursday → 5:00–6:00 PM
-(<makeup lesson date and time>, if one is booked)
 
 Payment can be made by cash or e-transfer to <the centre's e-transfer address>
 
 Please let me know if there are any questions or concerns.
 ```
-Subscription: "For <Month Year>:" then "- Monthly subscription: $<fee>", extra hours itemized at the agreed rate,
-supply fee and credits as separate lines. A quarterly plan names the quarter.
-Siblings (paired in billing): one note per family, each child listed with their own *Total*, then *Grand Total*.
+Bold (single asterisks, WhatsApp) every key detail: notice title and dates, makeup hours, the note title, the period,
+the total, schedule headings. Siblings: one note, each child's lines labelled with their name, one *Total Due*.
+Parent first name comes from the admin portal's parent record; if none, "Hi," and list it as missing in the run summary.
+The greeting is the same for every family in a month and changes each month.
+Extra hours are itemized at the agreed rate. A quarterly plan names the quarter.
 A revision is always the complete message.
 
 ## Rules
@@ -59,9 +61,8 @@ A student with no fixed slot: "Flexible, <n> hours per week".
 He sometimes credits missed lessons instead of making them up (illness, family trouble, too many to make up). Only he
 decides this; the agent may suggest it as a question when a student's missed hours are unusually high. When he does:
 - Add the credit to the month the lessons were missed (billing `add_charge` type credit, dry run first, his yes).
-- If that month is unpaid, the note shows that month as billed for lessons attended only
-  ("November: 6 lessons attended × 1 hour × $35 = $210"), with one short plain line on what was done
-  ("The 4 missed lessons in November have been credited."). If it was paid, show it as "Credit: -$<x>".
+- The note shows it as its own line: "<Month> credit (<n> lessons): -$<x>", next to the "<Month> balance" line if
+  that month is unpaid.
 - Those hours are then not owed as makeups; the Makeup Balance agent adjusts the balance, not this one.
 The note must read clearly to a parent with no explanation from him.
 
