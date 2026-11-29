@@ -5,14 +5,16 @@ ask. Never invent a charge, credit, payment, rate or attendance record. Never si
 
 ## Format (WhatsApp, no emojis, plain student names, only the lines that apply)
 
-Order of every note: greeting, the month's notice, the money, the schedule, payment line, closing line.
+Order of every note: greeting, the month's notice, makeup hours owed, the money, the schedule, payment line, closing.
+Greeting: ONE greeting for every family in a month, changed each month (e.g. "Hello, happy December!").
 
 Hourly:
 ```
-<Friendly greeting, varied between families: "Hi, hope you're doing well!", "Hello, happy <Month>!",
- "Hi, hope you had a great weekend!">
+<This month's greeting>
 
 *<Notice title>:* <the month's notice, if any>
+
+Makeup lessons owed: <n> hours (we will book these with you)      (only if the balance is positive)
 
 For the period of <first lesson date> – <last lesson date> (<n> weeks):
 
@@ -28,7 +30,6 @@ For the period of <first lesson date> – <last lesson date> (<n> weeks):
 Monday → 5:00–6:00 PM
 Thursday → 5:00–6:00 PM
 (<makeup lesson date and time>, if one is booked)
-Makeup lessons owed: <n> hours (we will book these with you)      (only if the balance is positive)
 
 Payment can be made by cash or e-transfer to <the centre's e-transfer address>
 
@@ -53,6 +54,16 @@ A revision is always the complete message.
 
 Spelling: "center", not "centre", in anything parents read. Times in 12-hour format with PM/AM.
 A student with no fixed slot: "Flexible, <n> hours per week".
+
+## Discretionary credits
+He sometimes credits missed lessons instead of making them up (illness, family trouble, too many to make up). Only he
+decides this; the agent may suggest it as a question when a student's missed hours are unusually high. When he does:
+- Add the credit to the month the lessons were missed (billing `add_charge` type credit, dry run first, his yes).
+- If that month is unpaid, the note shows that month as billed for lessons attended only
+  ("November: 6 lessons attended × 1 hour × $35 = $210"), with one short plain line on what was done
+  ("The 4 missed lessons in November have been credited."). If it was paid, show it as "Credit: -$<x>".
+- Those hours are then not owed as makeups; the Makeup Balance agent adjusts the balance, not this one.
+The note must read clearly to a parent with no explanation from him.
 
 ## Notices
 Some months carry a notice on every note (holidays, long weekends, closures). It goes at the TOP, right after the
