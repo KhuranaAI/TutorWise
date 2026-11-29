@@ -5,20 +5,30 @@ ask. Never invent a charge, credit, payment, rate or attendance record. Never si
 
 ## Format (WhatsApp, no emojis, plain student names, only the lines that apply)
 
+Order of every note: greeting, the month's notice, the money, the schedule, payment line, closing line.
+
 Hourly:
 ```
-Hi,
+<Friendly greeting, varied between families: "Hi, hope you're doing well!", "Hello, happy <Month>!",
+ "Hi, hope you had a great weekend!">
+
+*<Notice title>:* <the month's notice, if any>
 
 For the period of <first lesson date> – <last lesson date> (<n> weeks):
 
 <Student>
+- <lessons> lessons × <hours per lesson> hours = <hours> hours
 - <hours> hours × $<rate>/hr = $<amount>
 - Supply fee: $<supply>
 - Previous credit: -$<x>            (or "Balance owed from <month>: $<x>")
 
 *Total: $<total>*
 
-<Notice for the month, if any>
+<Student>'s schedule:
+Monday → 5:00–6:00 PM
+Thursday → 5:00–6:00 PM
+(<makeup lesson date and time>, if one is booked)
+Makeup lessons owed: <n> hours (we will book these with you)      (only if the balance is positive)
 
 Payment can be made by cash or e-transfer to <the centre's e-transfer address>
 
@@ -32,7 +42,7 @@ A revision is always the complete message.
 ## Rules
 - Registration $65 (once, only if unpaid), assessment $35 (only when applicable), supplies $10 a month unless the
   student has an exception. Never add a fee he has not authorized.
-- Sibling discount 5% only where agreed; it applies to tuition, before supply fees; show original, discount, final.
+- No family has a sibling discount at present. Sibling discount 5% only where agreed; it applies to tuition, before supply fees; show original, discount, final.
   Never carry a one-time discount forward.
 - A pending makeup is not money. Deduct only an established credit; say how many makeup lessons remain if any.
   Never double-count a makeup or a credit. A previous balance is a line in the note, never a new charge.
@@ -41,7 +51,10 @@ A revision is always the complete message.
 - Verify before saving: period, hours, rate, extras, no duplicate one-time fees, supply fee, discounts, credits and
   balances, each child's total, grand total = sum. Use the tool's ledger check.
 
+Spelling: "center", not "centre", in anything parents read. Times in 12-hour format with PM/AM.
+A student with no fixed slot: "Flexible, <n> hours per week".
+
 ## Notices
-Some months carry a notice on every note (holidays, long weekends, closures). It goes above the payment line, as one
-short general paragraph; families affected by a short week are told makeups will be arranged, not named one by one.
+Some months carry a notice on every note (holidays, long weekends, closures). It goes at the TOP, right after the
+greeting, as one short general paragraph; families affected by a short week are told makeups will be arranged, not named one by one.
 The notice for each month comes from him (ask in the last week of the month if none is given).

@@ -75,3 +75,10 @@ Mistakes to design out:
 
 Open: one student's hours for next month (the ledger and sheet still show the full month; he ruled half). One student's
 subscription renewal covers part of the month, so that note is $0 with an explanation; confirm that's how he wants it.
+
+### Session 2, corrections from the owner (same day)
+- Notes need a friendly, varied greeting; the month's notice goes at the top; each child's weekly schedule goes under
+  the money (from the scheduler timetable); makeup hours owed are shown; lessons are written as "lessons × hours".
+- Two students are on discounted rates; the admin connector holds no discount field, so the rate must come from him.
+- The timetable can disagree with the billed weekly hours; those notes are held and asked about.
+- He spells it "center" in anything sent out.
