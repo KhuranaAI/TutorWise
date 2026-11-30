@@ -22,7 +22,7 @@
     stop() { nativePost({ type: "listen-stop" }); }
     abort() { this.stop(); }
     _heard(m) {
-      if (m.error) { if (this.onerror) this.onerror({ error: m.error }); }
+      if (m.error) { if (this.onerror) this.onerror({ error: m.error, message: m.message }); }
       else if (m.texts && m.texts.length) { if (this.onresult) this.onresult({ results: [m.texts.map((t) => ({ transcript: t }))] }); }
       else if (this.onerror) this.onerror({ error: "no-speech" });
       if (this.onend) this.onend();
@@ -3043,7 +3043,8 @@
         Sound.play("bad");
         status.innerHTML = `I heard “<b>${esc(heard)}</b>” — try again, or tap Show answer.`;
       };
-      rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "The mic is switched off for this app — just say it out loud, then tap Show answer." : "I didn't catch that — tap 🎤 to try again, or Show answer."; };
+      rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "The mic is switched off for this app — just say it out loud, then tap Show answer."
+        : "I didn't catch that — tap 🎤 to try again, or Show answer." + (e.message && e.error !== "no-speech" ? " (" + e.message + ")" : ""); };
       rec.onend = () => mic.classList.remove("listening");
       try { rec.start(); } catch (e) { mic.classList.remove("listening"); }
     });
@@ -3972,6 +3973,7 @@
         else if (m.ev === "paused") showPaused(m.on);
         else if (m.ev === "heard") show([m.verdict === "right" ? "✅ Correct!" : m.verdict === "close" ? "👌 Almost!" : "👂 Not quite", "“" + m.text + "”", "", m.verdict === "right" ? "answer" : "you"]);
         else if (m.ev === "mic" && !m.ok) counter.textContent = "🔇 Mic is off — I'll pause for you instead";
+        else if (m.ev === "micinfo") counter.textContent = m.text;
         else if (m.ev === "end") {
           (m.results || []).forEach((r) => { const w = S.weak[r.key] || (S.weak[r.key] = { m: 0, o: 0, t: 0 }); if (r.ok) w.o++; else w.m++; w.t = Date.now(); });
           finish(true);

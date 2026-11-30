@@ -79,7 +79,7 @@ export default function App() {
   const web = useRef<ComponentRef<typeof WebView>>(null);
   const [voices, setVoices] = useState<NativeVoice[] | null>(null);
   const [offline, setOffline] = useState(false);
-  const hf = useRef({ running: false, paused: false, gen: 0, steps: [] as HFStep[], pos: 0, t0: 0, limitMs: 0, hiVoice: "", enVoice: "", mic: false, results: [] as { key: string; ok: boolean }[] });
+  const hf = useRef({ listening: false, running: false, paused: false, gen: 0, steps: [] as HFStep[], pos: 0, t0: 0, limitMs: 0, hiVoice: "", enVoice: "", mic: false, results: [] as { key: string; ok: boolean }[] });
   const keepAlive = useRef<AudioPlaylist | null>(null);
   const listenStop = useRef<(() => void) | null>(null);
 
@@ -117,34 +117,43 @@ export default function App() {
       });
     }), [voices]);
 
-  // Listen for up to `ms`; resolves with everything the recogniser heard ([] = nothing).
-  const listen = useCallback((ms: number, hint: string) =>
-    new Promise<string[]>((resolve) => {
-      const heard: string[] = [];
+  // Listen for up to `ms`. Resolves with what the recogniser heard (texts = [] when nothing) and any error.
+  // iOS refuses a new recognition while the last one is still closing ("busy"), so each listen waits for the
+  // previous one's "end" before starting.
+  const recIdle = useRef<Promise<void>>(Promise.resolve());
+  const listen = useCallback(async (ms: number, hint: string) => {
+    await Promise.race([recIdle.current, new Promise((r) => setTimeout(r, 2500))]);
+    return new Promise<{ texts: string[]; err?: string }>((resolve) => {
+      const texts: string[] = [];
+      let err: string | undefined, over = false, ended = false;
+      let endDone: () => void = () => {};
+      recIdle.current = new Promise<void>((r) => { endDone = r; });
       const subs: { remove: () => void }[] = [];
-      let over = false;
+      const cleanup = () => { if (ended) return; ended = true; subs.forEach((x) => x.remove()); endDone(); };
       const finish = () => {
         if (over) return; over = true;
         clearTimeout(timer); listenStop.current = null;
-        subs.forEach((s) => s.remove());
-        try { ExpoSpeechRecognitionModule.abort(); } catch {}
-        resolve(heard);
+        try { ExpoSpeechRecognitionModule.stop(); } catch {}
+        setTimeout(cleanup, 3000); // in case "end" never arrives
+        resolve({ texts, err });
       };
-      const timer = setTimeout(finish, ms + 1500);
+      const timer = setTimeout(finish, ms + 2000);
       listenStop.current = finish;
       subs.push(ExpoSpeechRecognitionModule.addListener("result", (e) => {
-        e.results.forEach((r) => r.transcript && heard.push(r.transcript));
+        e.results.forEach((r) => r.transcript && texts.push(r.transcript));
         if (e.isFinal) finish();
       }));
-      subs.push(ExpoSpeechRecognitionModule.addListener("error", finish));
-      subs.push(ExpoSpeechRecognitionModule.addListener("end", finish));
+      subs.push(ExpoSpeechRecognitionModule.addListener("error", (e) => { if (e.error !== "aborted") err = e.error + (e.message ? ": " + e.message : ""); finish(); }));
+      subs.push(ExpoSpeechRecognitionModule.addListener("end", () => { finish(); cleanup(); }));
       try {
         ExpoSpeechRecognitionModule.start({
-          lang: "hi-IN", interimResults: false, maxAlternatives: 3, continuous: false, contextualStrings: hint.split(/\s+/).slice(0, 20),
+          lang: "hi-IN", interimResults: false, maxAlternatives: 3, continuous: false, addsPunctuation: false,
+          contextualStrings: hint.split(/\s+/).filter(Boolean).slice(0, 20),
           iosCategory: { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth", "allowBluetoothA2DP"], mode: "default" },
         });
-      } catch { finish(); }
-    }), []);
+      } catch (e: any) { err = "start failed: " + String(e && e.message || e); finish(); cleanup(); }
+    });
+  }, []);
 
   /* ---------- hands-free: runs the lesson script here so it keeps going with the screen locked ---------- */
   const hfRun = useCallback(async () => {
@@ -162,8 +171,15 @@ export default function App() {
         else if (p.t === "wait") { if (!(await wait(p.ms))) return; }
         else if (p.t === "listen") {
           if (!s.mic) { if (!(await wait(p.ms))) return; continue; }
-          const heard = await listen(p.ms, p.deva);
+          s.listening = true;
+          try { keepAlive.current?.pause(); } catch {}
+          await new Promise((r) => setTimeout(r, 250)); // let the last spoken words finish leaving the speaker
+          const res = await listen(p.ms, p.deva);
+          s.listening = false;
+          try { if (s.running && !s.paused) keepAlive.current?.play(); } catch {}
           if (g !== s.gen) return;
+          const heard = res.texts;
+          if (!heard.length) send({ type: "hf", ev: "micinfo", text: res.err ? "🎤 " + res.err : "🎤 I didn't hear anything — speak a little louder or closer" });
           const cmd = COMMANDS.find(([re]) => heard.some((h) => re.test(h) && h.split(/\s+/).length <= 3));
           if (cmd) { hfCommand(cmd[1]); return; }
           if (!heard.length) continue; // nothing heard: just play the answer, as without the mic
@@ -225,7 +241,7 @@ export default function App() {
     if (msg.mic) {
       try {
         const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-        s.mic = !!perm.granted && ExpoSpeechRecognitionModule.isRecognitionAvailable();
+        s.mic = !!perm.granted;
       } catch { s.mic = false; }
       send({ type: "hf", ev: "mic", ok: s.mic });
     }
@@ -244,7 +260,7 @@ export default function App() {
         hfCommand(cmd);
       });
       p.addListener("playlistStatusUpdate", (st) => {
-        if (!hf.current.running) return;
+        if (!hf.current.running || hf.current.listening) return; // we pause it ourselves while listening
         if (!st.playing && !hf.current.paused) hfPause(true);
         else if (st.playing && hf.current.paused) hfPause(false);
       });
@@ -303,9 +319,9 @@ export default function App() {
           if (!perm.granted) return send({ type: "heard", id: msg.id, error: "not-allowed" });
           Speech.stop();
           if (!hf.current.running) await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: "mixWithOthers", allowsRecording: true });
-          const texts = await listen(msg.ms || 6000, msg.hint || "");
+          const res = await listen(msg.ms || 6000, msg.hint || "");
           if (!hf.current.running) await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: "mixWithOthers", allowsRecording: false });
-          send({ type: "heard", id: msg.id, texts });
+          send(res.texts.length ? { type: "heard", id: msg.id, texts: res.texts } : { type: "heard", id: msg.id, error: res.err ? res.err.split(":")[0] : "no-speech", message: res.err });
         } catch { send({ type: "heard", id: msg.id, error: "unavailable" }); }
       })(); break;
       case "listen-stop": listenStop.current?.(); break;
