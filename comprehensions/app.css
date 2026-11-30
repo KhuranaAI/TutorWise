@@ -6,11 +6,12 @@ body { background: var(--page); }
 .key-card h1 { color: var(--heading); margin: 0; font-size: 1.5rem; }
 .key-card .muted { margin: 0 0 8px; }
 .key-label { font-weight: 600; }
-#access-key {
-  font: 600 1.35rem/1.2 ui-monospace, Consolas, monospace; letter-spacing: 0.12em; text-transform: uppercase;
+#username, #password {
+  font: 500 1.15rem/1.2 inherit; font-family: inherit;
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); width: 100%;
 }
-#access-key:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft); }
+#username:focus, #password:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft); }
+#password { margin-bottom: 4px; }
 .remember { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9rem; }
 .remember input { accent-color: var(--teal); }
 .key-card .btn-primary { margin-top: 6px; }

@@ -123,3 +123,31 @@ table.list { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
   .big-key { font-size: 1.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Live now */
+.st-live { background: var(--teal-soft); color: var(--heading); }
+.live-list { display: grid; gap: 10px; }
+.live-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.live-card.open { border-color: var(--teal); }
+.live-head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px 16px; }
+.live-head:hover, .live-head:focus-visible { background: var(--teal-soft); }
+.live-name { font-weight: 700; color: var(--heading); display: flex; align-items: center; gap: 8px; }
+.live-head .status { justify-self: end; align-self: start; }
+.live-title, .live-where, .live-bar { grid-column: 1 / -1; }
+.live-where { color: var(--muted); font-size: 0.92rem; }
+.live-bar { height: 6px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.live-bar > span { display: block; height: 100%; background: var(--teal); }
+.pill-guided { font-size: 0.75rem; font-weight: 600; background: var(--warn-soft); color: var(--warn-ink); border-radius: 999px; padding: 1px 8px; }
+.live-detail { border-top: 1px solid var(--line); padding: 14px 16px 18px; display: grid; gap: 10px; }
+.live-detail h2 { margin: 6px 0 0; font-size: 1.05rem; color: var(--heading); }
+.live-answer p { margin: 0; }
+.live-answer .answer { white-space: pre-wrap; background: var(--page); border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
+.live-report { white-space: pre-wrap; font-size: 0.85rem; background: var(--page); padding: 10px; border-radius: 8px; max-height: 420px; overflow: auto; }
+
+/* AI marking help */
+.ai-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.ai-bar .small { flex-basis: 100%; margin: 0; }
+.btn-secondary { border: 1px solid var(--teal); background: var(--teal-soft); color: var(--heading); border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.btn-secondary:disabled { opacity: 0.6; cursor: wait; }
+.mq-ai { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--teal-soft); font-size: 0.92rem; }
+.mq-ai .btn-mini { margin-left: 8px; }

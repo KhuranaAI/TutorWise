@@ -1,22 +1,26 @@
-// tutorwise.ca/comprehensions: key sign-in, the student's reading list, and
-// hand-in to Firestore. The reading itself is drawn by player.js.
+// tutorwise.ca/comprehensions: username sign-in, the student's reading list,
+// and hand-in to Firestore. The reading itself is drawn by player.js.
 //
 // How access works (enforced by Firestore rules, not by this file):
-//   1. sign in anonymously
-//   2. create sessions/{uid} = {key}; the rules allow it only for an active key
-//   3. read accessKeys/{key} (own key only) and modules/{id} (assigned only)
+//   1. sign in with username + password (the username is turned into a
+//      made-up address <username>@students.tutorwise.ca; no email is sent)
+//   2. sessions/{uid} = {key} was written by the tutor's admin tool; it ties
+//      the login to the student's record accessKeys/{key}
+//   3. read accessKeys/{key} (own record only) and modules/{id} (assigned only)
 //   4. hand-ins go to submissions/{id}; the browser can never read them back
+//   Students in guided mode are sent on to ./guided/.
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInAnonymously, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence,
+  browserSessionPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { renderModule, h, showError } from "./player.js?v=1"; // bump with index.html
+import { renderModule, h, showError } from "./player.js?v=2"; // bump with index.html
 
 const CFG = window.TUTORWISE_CONFIG;
 const app = document.getElementById("app");
 const topMeta = document.getElementById("topbar-meta");
-const KEY_STORE = "tw-access-key";
 const DONE_STORE = "tw-handed-in";
+const USER_DOMAIN = "students.tutorwise.ca";
 
 const fb = window.TUTORWISE_FIREBASE || {};
 if (!fb.projectId) {
@@ -32,12 +36,9 @@ const local = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
   del(k) { try { localStorage.removeItem(k); } catch { /* ignore */ } },
 };
+local.del("tw-access-key"); // left over from access keys
 
-// XXXX-XXXX-XXXX, case and spaces ignored.
-function normalizeKey(raw) {
-  const s = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return s.length === 12 ? `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}` : null;
-}
+const normUser = (u) => String(u).trim().toLowerCase();
 
 let student = null; // {key, studentId, name, modules: [{...module doc}]}
 
@@ -45,51 +46,53 @@ let student = null; // {key, studentId, name, modules: [{...module doc}]}
 function renderSignIn(message = "") {
   topMeta.replaceChildren();
   document.title = "Reading Comprehension | TutorWise";
-  const input = h("input", { id: "access-key", type: "text", inputmode: "text", autocomplete: "off", autocapitalize: "characters",
-    spellcheck: "false", placeholder: "XXXX-XXXX-XXXX", maxlength: "20", "aria-describedby": "key-help" });
+  const user = h("input", { id: "username", type: "text", autocomplete: "username", autocapitalize: "none",
+    spellcheck: "false", maxlength: "32" });
+  const pass = h("input", { id: "password", type: "password", autocomplete: "current-password", maxlength: "100" });
   const remember = h("input", { id: "remember", type: "checkbox", checked: true });
   const err = h("p", { class: "key-error", role: "alert" }, message);
-  const btn = h("button", { type: "submit", class: "btn-primary" }, "Open my readings");
+  const btn = h("button", { type: "submit", class: "btn-primary" }, "Sign in");
   const form = h("form", { class: "key-card", novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      const key = normalizeKey(input.value);
-      if (!key) { err.textContent = "Access keys have 12 letters and numbers, like ABCD-EFGH-JK23."; input.focus(); return; }
-      btn.disabled = true; btn.textContent = "Checking…"; err.textContent = "";
+      const u = normUser(user.value);
+      if (!u || !pass.value) { err.textContent = "Type your username and your password."; (u ? pass : user).focus(); return; }
+      btn.disabled = true; btn.textContent = "Signing in…"; err.textContent = "";
       try {
-        await openKey(key);
-        if (remember.checked) local.set(KEY_STORE, key); else local.del(KEY_STORE);
+        await setPersistence(auth, remember.checked ? browserLocalPersistence : browserSessionPersistence);
+        await signInWithEmailAndPassword(auth, `${u}@${USER_DOMAIN}`, pass.value);
+        await openStudent();
       } catch (e2) {
         console.error(e2);
-        btn.disabled = false; btn.textContent = "Open my readings";
-        err.textContent = e2.code === "permission-denied"
-          ? "That key didn't work. Check it with your tutor and try again."
+        await signOut(auth).catch(() => {});
+        btn.disabled = false; btn.textContent = "Sign in";
+        const c = e2.code || "";
+        err.textContent = /invalid-credential|wrong-password|user-not-found|invalid-email|permission-denied|no-record/.test(c)
+          ? "That username or password didn't work. Check them with your tutor and try again."
+          : /too-many-requests/.test(c) ? "Too many tries. Wait a few minutes, then try again."
           : "We couldn't connect. Check your internet connection and try again.";
+        pass.value = ""; pass.focus();
       }
     } },
     h("h1", {}, "Reading Comprehension"),
-    h("p", { class: "muted", id: "key-help" }, "Enter the access key your tutor gave you."),
-    h("label", { for: "access-key", class: "key-label" }, "Access key"),
-    input,
-    h("label", { class: "remember" }, remember, " Remember me on this device"),
+    h("p", { class: "muted", id: "key-help" }, "Sign in with the username and password your tutor gave you."),
+    h("label", { for: "username", class: "key-label" }, "Username"),
+    user,
+    h("label", { for: "password", class: "key-label" }, "Password"),
+    pass,
+    h("label", { class: "remember" }, remember, " Keep me signed in on this device"),
     btn, err);
   app.replaceChildren(h("section", { class: "key-wrap" }, form));
-  input.focus();
+  user.focus();
 }
 
-async function openKey(key) {
-  // A fresh anonymous user per key, so one device can switch students cleanly.
-  if (auth.currentUser) {
-    const s = await getDoc(doc(db, "sessions", auth.currentUser.uid)).catch(() => null);
-    if (!(s && s.exists() && s.data().key === key)) await signOut(auth);
-  }
-  if (!auth.currentUser) await signInAnonymously(auth);
-  const sref = doc(db, "sessions", auth.currentUser.uid);
-  const existing = await getDoc(sref);
-  if (!existing.exists()) await setDoc(sref, { key, createdAt: serverTimestamp() }); // rules reject a bad key
-
+async function openStudent() {
+  const s = await getDoc(doc(db, "sessions", auth.currentUser.uid));
+  if (!s.exists()) throw Object.assign(new Error("login not linked to a student"), { code: "no-record" });
+  const key = s.data().key;
   const k = await getDoc(doc(db, "accessKeys", key));
-  if (!k.exists()) throw Object.assign(new Error("key not readable"), { code: "permission-denied" });
+  if (!k.exists()) throw Object.assign(new Error("record not readable"), { code: "permission-denied" });
   const data = k.data();
+  if (data.mode === "guided") { location.replace("./guided/"); return; }
   const modules = [];
   for (const id of data.modules) {
     const m = await getDoc(doc(db, "modules", id)).catch(() => null);
@@ -100,7 +103,6 @@ async function openKey(key) {
 }
 
 async function leave() {
-  local.del(KEY_STORE);
   student = null;
   await signOut(auth).catch(() => {});
   renderSignIn();
@@ -149,14 +151,41 @@ function openModule(m) {
     const done = new Set(handedIn()); done.add(mod.module_id);
     local.set(`${DONE_STORE}:${student.studentId}`, JSON.stringify([...done]));
   };
+  CFG.onDraft = (m, state, done) => liveProgress(m, state, done);
   renderModule(null, mod); // draws its own top bar, with "← My readings" from CFG.onBack
   window.scrollTo(0, 0);
 }
 
-// ---------- start ----------------------------------------------------------
-const saved = normalizeKey(local.get(KEY_STORE) || "");
-if (saved) {
-  openKey(saved).catch((e) => { console.error(e); local.del(KEY_STORE); renderSignIn("Please enter your access key again."); });
-} else {
-  renderSignIn();
+// ---------- live progress -------------------------------------------------
+// While a student works, their answers go to progress/{uid}__{module} every
+// few seconds so the tutor can watch on the teacher page. Failures are quiet:
+// the work is still saved on the device and handed in as before.
+let liveTimer = null;
+function liveProgress(m, state, done) {
+  clearTimeout(liveTimer);
+  const send = () => {
+    const answered = m.questions.filter((q) => String(state.answers[q.question_id] ?? "").trim()).length;
+    const answers = {};
+    for (const q of m.questions) {
+      const a = state.answers[q.question_id];
+      if (a != null && String(a).trim()) answers[q.question_id] = String(a).slice(0, 4000);
+    }
+    setDoc(doc(db, "progress", `${auth.currentUser.uid}__${m.module_id}`), {
+      uid: auth.currentUser.uid, key: student.key, student_id: student.studentId, student_name: student.name,
+      kind: "regular", module_id: m.module_id, title: m.title,
+      answered, total: m.questions.length, answers, done: !!done, updated_at: serverTimestamp(),
+    }).catch((e) => console.warn("live progress not sent", e.code || e));
+  };
+  if (done) send(); else liveTimer = setTimeout(send, 4000);
 }
+
+// ---------- start ----------------------------------------------------------
+const stop = onAuthStateChanged(auth, (u) => {
+  stop();
+  if (u && !u.isAnonymous) {
+    openStudent().catch(async (e) => { console.error(e); await signOut(auth).catch(() => {}); renderSignIn("Please sign in again."); });
+  } else {
+    if (u) signOut(auth).catch(() => {}); // an old access-key visit
+    renderSignIn();
+  }
+});

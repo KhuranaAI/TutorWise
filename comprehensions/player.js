@@ -113,7 +113,8 @@ export async function renderModule(moduleRef, provided = null) {
     answers: draft.answers || {},
     started_at: draft.started_at || new Date().toISOString(),
   };
-  const save = () => store.set(draftKey, state);
+  // CFG.onDraft (optional): the host page can send live progress to the tutor.
+  const save = () => { store.set(draftKey, state); if (CFG.onDraft) CFG.onDraft(mod, state, false); };
   save();
 
   // --- passage
@@ -283,6 +284,7 @@ export async function renderModule(moduleRef, provided = null) {
           if (!res.ok) throw new Error(String(res.status));
         }
         sent = true;
+        if (CFG.onDraft) CFG.onDraft(mod, state, true);
       } catch (err) {
         console.error(err);
         submitBtn.disabled = false; submitBtn.textContent = "Hand in";

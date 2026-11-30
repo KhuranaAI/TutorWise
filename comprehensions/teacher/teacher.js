@@ -9,6 +9,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signO
 import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { gradeSubmission, applyWrittenScore } from "./grade.js?v=1";
 
 const STUDENT_URL = "https://tutorwise.ca/comprehensions/";
@@ -53,6 +54,8 @@ const fb = window.TUTORWISE_FIREBASE || {};
 const fbApp = initializeApp(fb);
 const auth = getAuth(fbApp);
 const db = getFirestore(fbApp);
+// AI marking help (Cloud Function in the Comprehensions repo, firebase/functions).
+const suggestMarks = httpsCallable(getFunctions(fbApp, "northamerica-northeast2"), "suggestComprehensionMarks", { timeout: 200000 });
 
 // ---------- state ----------------------------------------------------------
 const S = {
@@ -62,7 +65,9 @@ const S = {
   answerKeys: new Map(),  // module_id -> key (loaded when marking)
   subs: [],               // submissions, newest first
   grades: new Map(),      // submission_id -> grade result
-  tab: "handins",
+  progress: new Map(),   // progress doc id -> live progress
+  liveOpen: null,         // progress doc id expanded on the Live now tab
+  tab: "live",
   filter: "tomark",
   open: null,             // submission_id being marked
   markView: null,         // submission_id whose marking view is on screen
@@ -135,6 +140,9 @@ function startData() {
     S.subs = snap.docs.map((d) => d.data()).sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
     S.loaded.subs = true; render("subs");
   }, denied));
+  unsubs.push(onSnapshot(collection(db, "progress"), (snap) => {
+    S.progress = new Map(snap.docs.map((d) => [d.id, d.data()])); render("progress");
+  }, (e) => console.warn("live progress", e.code || e)));
   unsubs.push(onSnapshot(collection(db, "grades"), (snap) => {
     S.grades = new Map(snap.docs.map((d) => [d.id, d.data()])); S.loaded.grades = true; render("grades");
   }, denied));
@@ -164,6 +172,7 @@ function renderTabs() {
     onclick: () => { S.tab = id; S.open = null; S.editing = null; render(); } },
     label, badge ? h("span", { class: "badge" }, badge) : null);
   tabsEl.replaceChildren(h("div", { class: "tabs-inner" },
+    tab("live", "Live now", activeNow() || null),
     tab("handins", "Hand-ins", toMark || null),
     tab("students", `Students (${current.length})`),
     tab("readings", `Readings (${S.modules.size})`)));
@@ -176,6 +185,8 @@ function render(cause = null) {
   if (!S.user) return;
   if (!Object.values(S.loaded).every(Boolean)) return;
   renderTabs();
+  if (S.tab === "live") return renderLive();
+  if (cause === "progress") return;
   if (S.tab === "handins") {
     if (S.open) {
       if (cause && S.markView === S.open) return; // marking in progress: leave it alone
@@ -192,6 +203,89 @@ function render(cause = null) {
     return renderStudents();
   }
   return renderReadings();
+}
+
+// ---------- live now ---------------------------------------------------------
+// Students' pages write progress/{uid}__{reading} every few seconds while they
+// work (answers, where they are, first-try results in guided mode).
+const ACTIVE_MS = 2 * 60 * 1000;
+const msAgo = (p) => (p.updated_at?.toMillis ? Date.now() - p.updated_at.toMillis() : 0);
+function agoText(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s ago`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const hr = Math.round(m / 60);
+  return hr < 24 ? `${hr} h ago` : fmtDate(new Date(Date.now() - ms));
+}
+const activeNow = () => [...S.progress.values()].filter((p) => !p.done && msAgo(p) < ACTIVE_MS).length;
+// Keep the "20 s ago" times fresh, but never redraw over an open card.
+setInterval(() => {
+  if (!S.user || !Object.values(S.loaded).every(Boolean)) return;
+  if (S.tab === "live" && !S.liveOpen) render("progress"); else renderTabs();
+}, 10000);
+
+function liveStatus(p) {
+  if (p.done) return { label: "Finished", cls: "st-done" };
+  const ms = msAgo(p);
+  if (ms < ACTIVE_MS) return { label: `Active · ${agoText(ms)}`, cls: "st-live" };
+  return { label: `Idle · last ${agoText(ms)}`, cls: "st-new" };
+}
+
+function renderLive() {
+  const rows = [...S.progress.entries()]
+    .filter(([, p]) => msAgo(p) < 7 * 24 * 3600 * 1000)
+    .sort((a, b) => msAgo(a[1]) - msAgo(b[1]));
+  app.replaceChildren(h("section", { class: "panel" },
+    h("div", { class: "panel-head" }, h("h1", {}, "Live now"),
+      h("p", { class: "muted" }, "Updates by itself. Active means the student did something in the last 2 minutes. Tap a student to see their answers.")),
+    rows.length
+      ? h("div", { class: "live-list" }, rows.map(([id, p]) => liveCard(id, p)))
+      : h("p", { class: "empty" }, "Nobody has worked in the last week. When a student opens a reading, they appear here.")));
+}
+
+function liveCard(id, p) {
+  const st = liveStatus(p);
+  const open = S.liveOpen === id;
+  const pct = p.total ? Math.round((100 * (p.answered || 0)) / p.total) : 0;
+  const ev = p.events || [];
+  const first = ev.filter((e) => e.first).length;
+  const toggle = () => { S.liveOpen = open ? null : id; render(); };
+  return h("article", { class: `live-card${open ? " open" : ""}` },
+    h("button", { type: "button", class: "live-head", "aria-expanded": String(open), onclick: toggle },
+      h("span", { class: "live-name" }, p.student_name, p.kind === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null),
+      h("span", { class: `status ${st.cls}` }, st.label),
+      h("span", { class: "live-title" }, p.title || moduleTitle(p.module_id)),
+      h("span", { class: "live-where" }, p.kind === "guided"
+        ? `Now: ${p.where || "?"}${ev.length ? ` · right on the first try: ${first} of ${ev.length}` : ""}`
+        : `${p.answered || 0} of ${p.total || "?"} questions answered`),
+      h("span", { class: "live-bar", "aria-hidden": "true" }, h("span", { style: `width:${pct}%` }))),
+    open ? liveDetail(p) : null);
+}
+
+function liveDetail(p) {
+  const mod = S.modules.get(p.module_id);
+  const findQ = (qid) => mod?.questions?.find((x) => x.question_id === qid);
+  const label = (qid) => { const q = findQ(qid); return q ? `${q.number}. ${q.text}` : qid; };
+  const shown = (qid, a) => { const o = findQ(qid)?.options?.find((x) => x.key === a); return o ? `${a}. ${o.text}` : a; };
+  const ans = Object.entries(p.answers || {});
+  const ev = p.events || [];
+  return h("div", { class: "live-detail" },
+    h("h2", {}, p.kind === "guided" ? "Written answers so far" : "Answers so far"),
+    ans.length
+      ? ans.map(([k, a]) => h("div", { class: "live-answer" },
+          h("p", {}, h("strong", {}, p.kind === "guided" ? k : label(k))),
+          h("p", { class: "answer" }, p.kind === "guided" ? a : shown(k, a))))
+      : h("p", { class: "muted" }, "Nothing written yet."),
+    p.kind === "guided" && ev.length ? [
+      h("h2", {}, "Each step so far"),
+      h("div", { class: "table-wrap" }, h("table", { class: "list" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Step"), h("th", {}, "First try"), h("th", {}, "Tries"), h("th", {}, "Help level"), h("th", {}, "Seconds"))),
+        h("tbody", {}, ev.map((e) => h("tr", {},
+          h("td", {}, e.where), h("td", {}, e.first ? "Yes" : "No", e.fast ? " (fast, may be a guess)" : ""),
+          h("td", {}, String(e.tries)), h("td", {}, String(e.hint)), h("td", {}, String(e.secs))))))),
+      p.report ? h("details", {}, h("summary", {}, "Full guided report (text)"), h("pre", { class: "live-report" }, p.report)) : null,
+    ] : null);
 }
 
 // ---------- hand-ins list --------------------------------------------------
@@ -272,6 +366,7 @@ async function renderMarking(id) {
     h("summary", {}, "Show the passage"),
     (mod?.passage_paragraphs || key.passage_paragraphs).map((p) => h("p", {}, h("strong", {}, `[${p.n}] `), p.text)));
 
+  const aiHooks = new Map(); // question_id -> (suggestion) => void
   const cards = key.questions.map((q) => {
     const g = byQ.get(q.question_id);
     const answer = g.answer;
@@ -296,6 +391,17 @@ async function renderMarking(id) {
       oninput: (e) => { const p = picks.get(q.question_id); if (p) p.note = e.target.value; } });
     const scoreBtns = h("div", { class: "scores", role: "radiogroup", "aria-label": `Mark for question ${q.number}` });
     const card = h("section", { class: "mq" });
+    const aiLine = h("p", { class: "mq-ai", hidden: true });
+    aiHooks.set(q.question_id, (sg) => {
+      aiLine.hidden = false;
+      aiLine.replaceChildren(h("strong", {}, `AI suggests ${sg.score}/${q.marks}: `), sg.reason,
+        picks.get(q.question_id)?.score !== sg.score
+          ? h("button", { type: "button", class: "btn-mini", onclick: () => {
+              picks.set(q.question_id, { score: sg.score, note: note.value || `AI: ${sg.reason}` });
+              note.value = picks.get(q.question_id).note; paint(); tally(); aiHooks.get(q.question_id)(sg);
+            } }, "Use this")
+          : h("span", { class: "muted small" }, " (filled in; press Save marks to keep it)"));
+    });
     function paint() {
       const p = picks.get(q.question_id);
       scoreBtns.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(p?.score === Number(b.dataset.s))));
@@ -315,11 +421,43 @@ async function renderMarking(id) {
       q.evidence_paragraphs?.length && h("p", { class: "small muted" }, `Evidence in paragraph ${q.evidence_paragraphs.join(", ")}`));
     card.append(head,
       h("p", { class: `mq-answer${blank ? " blank" : ""}` }, blank ? "No answer (0 marks unless you change it)" : answer),
+      aiLine,
       h("div", { class: "mq-mark" }, h("span", { class: "small muted" }, "Mark:"), scoreBtns, note),
       rubric);
+    card.addEventListener("ai-refresh", paint);
     paint();
     return card;
   });
+
+  const aiMsg = h("span", { class: "save-msg", role: "status" });
+  const hasWritten = key.questions.some((q) => q.type !== "multiple_choice" && String(byQ.get(q.question_id)?.answer ?? "").trim());
+  const aiBtn = h("button", { type: "button", class: "btn-secondary", onclick: async () => {
+    aiBtn.disabled = true; aiMsg.textContent = "Asking the AI… (up to a minute)";
+    try {
+      const { data } = await suggestMarks({ submission_id: id });
+      let filled = 0;
+      for (const sg of data.suggestions || []) {
+        if (!aiHooks.has(sg.question_id)) continue;
+        if (!picks.has(sg.question_id)) { picks.set(sg.question_id, { score: sg.score, note: `AI: ${sg.reason}` }); filled++; }
+        aiHooks.get(sg.question_id)(sg);
+      }
+      cards.forEach((c) => c.dispatchEvent(new Event("ai-refresh")));
+      tally();
+      aiMsg.textContent = filled
+        ? `Filled in ${plural(filled, "suggestion")}. Check each one, change any you disagree with, then press Save marks.`
+        : "Suggestions are shown under each answer. Nothing was saved.";
+    } catch (e) {
+      console.error(e);
+      const m = String(e.message || "");
+      aiMsg.textContent = m === "setup" ? "AI marking isn't set up yet (the Anthropic key is missing or wrong)."
+        : m === "busy" || e.code === "functions/resource-exhausted" ? "The AI is busy or today's limit is used up. Try again later."
+        : m === "nothing" ? "There are no written answers to mark."
+        : m === "declined" ? "The AI declined to mark this one. Please mark it yourself."
+        : e.code === "functions/not-found" || e.code === "functions/internal" && /not found/i.test(m) ? "AI marking isn't switched on yet."
+        : "The AI couldn't make suggestions this time. Please mark it yourself or try again.";
+    }
+    aiBtn.disabled = false;
+  } }, "Suggest marks with AI");
 
   const saveBtn = h("button", { type: "button", class: "btn-primary", onclick: async () => {
     saveBtn.disabled = true; saveMsg.textContent = "Saving…";
@@ -343,6 +481,8 @@ async function renderMarking(id) {
         h("p", { class: "muted" }, `${moduleTitle(sub.module_id)} · handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`)),
       h("p", { class: "total-line" }, totalTop)),
     passage,
+    hasWritten ? h("div", { class: "ai-bar" }, aiBtn, aiMsg,
+      h("p", { class: "small muted" }, "The AI only suggests. Nothing counts until you press Save marks. Only the answers and the marking guide are sent, never the student's name.")) : null,
     cards,
     h("div", { class: "save-bar" }, totalBottom, saveMsg, saveBtn)));
   tally();
