@@ -10,7 +10,7 @@ or sent to a parent by the agent. Format and money rules: `FEE_NOTES.md` in this
 - Google Drive + Google Sheets: the owner's fee spreadsheet for the school year (one tab per month).
 
 ## Steps, in order
-1. Read Jarvis `projects/ag_centre_admin`: standing rules `instr`, open `nextAsk` items, and answered `queue` items for
+1. Read Jarvis `projects/ag_fee_notes`: standing rules `instr`, open `nextAsk` items, and answered `queue` items for
    this agent. Answered questions are his rulings: apply them. Never re-ask a question that is waiting or answered.
 2. Month being closed: scheduler `month_summary`. Unmarked lessons before today: stop and list them. Today or later:
    say the month can't close until they are marked, and carry on with the notes.
