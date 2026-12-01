@@ -14,7 +14,7 @@ Hi <parent first name, if on file>, <this month's greeting>! Here's <Student>'s 
 
 *<Notice title>:* <the month's notice, key dates in *bold*>
 
-*Makeup lessons owed: <n> hours* (we will book these with you)        (only if positive)
+*Makeup lessons owed: <n> hours* (we will book these with you)        (only if positive; always this plural wording)
 
 *<Student> – <Month> Fee Note*
 *Period: <first lesson date> – <last lesson date>, <year>*
@@ -63,7 +63,7 @@ decides this; the agent may suggest it as a question when a student's missed hou
 - Add the credit to the month the lessons were missed (billing `add_charge` type credit, dry run first, his yes).
 - The note shows it as its own line: "<Month> credit (<n> lessons): -$<x>", next to the "<Month> balance" line if
   that month is unpaid.
-- Those hours are then not owed as makeups; the Makeup Balance agent adjusts the balance, not this one.
+- A credit settles the makeups: when he credits a student's missed lessons, no makeup line goes on the note; the Makeup Balance agent adjusts the balance, not this one.
 The note must read clearly to a parent with no explanation from him.
 
 ## Notices
