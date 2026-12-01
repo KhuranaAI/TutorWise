@@ -85,13 +85,10 @@ wk Nov 16 4h (0). Week of Nov 23 not yet counted."
 In short sentences: who is owed hours (highest first); who has done extra; who is at zero; anything flagged in step 3
 that needs the owner's answer.
 
-Every student gets a breakdown, changed or not, in this order, one short line each, ending with the total:
-- Opening balance or last clear (date, hours).
-- Each closed month: "Oct: billed 16 h (sheet 4 h/wk x 4), attended 12 h -> +4". Name bought hours and credits.
-- Each counted week of the current month: "wk Nov 23: 3 h of 4 -> +1".
-- Each manual entry: "+1 opening balance (Oct 1)".
-- "Total +3 h (stored 2 h)".
-A draft's body is that student's breakdown. Sources it could not read are named at the top of the run summary.
+Every student gets a breakdown, changed or not, in the shape Jarvis shows (README, "Makeup Balance report format"):
+stored and now; each month as billed vs came; each counted week as expected vs came; each manual entry; a note for a
+clear or anything odd. Plain words: "came", "owed", names as people say them. A proposed change is a draft with old,
+new and one plain sentence why. Sources it could not read go in the one-line summary.
 
 ## When to run
 After each week finishes (Friday, after attendance is logged) for the week-by-week part, and once at month end for the
