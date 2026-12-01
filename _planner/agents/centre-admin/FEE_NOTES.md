@@ -31,7 +31,7 @@ Supply fee: $<supply>
 
 *Total Due: $<total>*
 
-*<Student>'s schedule:*
+*<Student>'s weekly schedule:*
 Monday → 5:00–6:00 PM
 Thursday → 5:00–6:00 PM
 
