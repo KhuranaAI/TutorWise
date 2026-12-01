@@ -26,10 +26,15 @@ Hi <parent first name, if on file>, <this month's greeting>! Here's <Student>'s 
 <hours> hours × $<rate> = $<amount>            (hourly: hours × rate, never "lessons × hours")
 Monthly subscription: $<fee>                   (subscription instead)
 Supply fee: $<supply>
-<Month> balance: $<x>                          (an unpaid earlier month)
 <Month> credit (<n> lessons): -$<x>            (each credit on its own line, saying what it is for)
 
-*Total Due: $<total>*
+*<Earlier month> balance (unpaid):*            (own subsection, only if an earlier month is unpaid)
+<hours> hours <attended, if rebilled> × $<rate> = $<amount>
+Supply fee: $<supply>
+<Month> credit (<n> lessons): -$<x>
+*<Earlier month> balance: $<x>*
+
+*Total Due: $<total>*                         (this month + earlier balance)
 
 *<Student>'s weekly schedule:*
 Monday → 5:00–6:00 PM
@@ -62,6 +67,12 @@ A revision is always the complete message.
 
 Spelling: "center", not "centre", in anything parents read. Times in 12-hour format with PM/AM.
 A student with no fixed slot: "Flexible, <n> hours per week".
+
+## Rebilling a month for hours attended
+When he decides a student pays only for hours attended (illness, family trouble, too many missed to make up), the
+earlier month is rebilled, not credited: void that month's tuition charge and add one for the hours attended (billing
+`void_entry` + `add_charge`, dry run first, his yes). The note then shows that month in its own subsection with the
+attended hours, and no makeups for those lessons. Tell the Makeup Balance agent the hours are settled.
 
 ## Discretionary credits
 He sometimes credits missed lessons instead of making them up (illness, family trouble, too many to make up). Only he
