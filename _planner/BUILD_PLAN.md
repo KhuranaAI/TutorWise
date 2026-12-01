@@ -726,3 +726,9 @@ agent jobs as plain text, connector code he can run himself.
   (hashes in localStorage). Settings shows "Voice sync: synced n min ago" with Sync now. HQ's own database stays the
   primary store; voice changes wait in the connector while no HQ is open.
 - Fixed: day documents need a `date` field (the app loads days by date); the Dec 5 / holiday write-offs now carry it.
+### v84 (BUILD 82) — leads, helpers and schedules
+- Agents tab groups each lead with its helpers (any agent with `parent`), e.g. Centre Admin → Makeup Balance, Fee Notes.
+- Agent page footer: "Schedule: … · next <day> at <time> · run by <lead>" with Change (sheet: how often, which weekday or
+  date, time); a lead lists its helpers' schedules. Voice tool `jarvis_agent_schedule` sets the same field (syncs to HQ).
+- Records: `projects/ag_fee_notes` (helper, stage 2, schedule last Wednesday 6 pm, the Dave rule moved here from the lead);
+  Makeup Balance gets `parent` and a schedule (last Wednesday 5 pm).

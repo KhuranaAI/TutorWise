@@ -28,6 +28,7 @@ const TOOLS = [
   { name: 'jarvis_add_event', description: 'Put something on his calendar. Times 24-hour HH:MM; leave times out for all-day.', inputSchema: S({ title: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' }, start: { type: 'string' }, end: { type: 'string' }, where: { type: 'string' } }, ['title', 'date']), annotations: { title: 'Jarvis: add event' } },
   { name: 'jarvis_questions', description: "The open questions Jarvis has for him (e.g. 'Is this done?'), highest priority first.", inputSchema: S({ limit: { type: 'integer' } }), annotations: { readOnlyHint: true, title: 'Jarvis: open questions' } },
   { name: 'jarvis_answer', description: "Record his answer to one of Jarvis's open questions (by id). If he says a task is done, also call jarvis_done.", inputSchema: S({ id: { type: 'string' }, answer: { type: 'string' } }, ['id', 'answer']), annotations: { title: 'Jarvis: answer question' } },
+  { name: 'jarvis_agent_schedule', description: "Set when one of his agents runs (e.g. 'Fee Notes on the last Wednesday of the month at 6 pm', 'Makeup Balance every Friday at 8'). Say back the schedule.", inputSchema: S({ agent: { type: 'string', description: 'Agent name, e.g. Fee Notes' }, freq: { type: 'string', enum: ['off', 'daily', 'weekly', 'monthly'] }, weekday: { type: 'string', enum: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] }, which: { type: 'string', enum: ['last', '1', '2', '3', '4', 'date'], description: 'Monthly only: which weekday of the month, or a fixed date' }, date: { type: 'integer', description: 'Monthly by date: day 1-28' }, time: { type: 'string', description: '24-hour HH:MM' } }, ['agent', 'freq']), annotations: { title: 'Jarvis: agent schedule' } },
   { name: 'sync_changes', description: 'For the Jarvis app only; never call this in a conversation. Returns changes made by voice since a sequence number.', inputSchema: S({ since: { type: 'integer' } }, ['since']), annotations: { readOnlyHint: true, title: 'Jarvis app sync (pull)' } },
   { name: 'sync_put', description: 'For the Jarvis app only; never call this in a conversation. The app sends its current records.', inputSchema: S({ since: { type: 'integer' }, docs: { type: 'array', items: { type: 'object' } } }, ['docs']), annotations: { title: 'Jarvis app sync (push)' } },
   { name: 'jarvis_agents', description: "What his agents (Centre Admin, Makeup Balance, ...) are waiting on him for: their open questions and drafts.", inputSchema: S({}), annotations: { readOnlyHint: true, title: 'Jarvis: agents waiting' } },
@@ -116,6 +117,20 @@ async function callTool(env, name, a) {
   if (name === 'jarvis_agents') {
     const [queue, projects] = await Promise.all([all(db, 'queue'), all(db, 'projects')]); const nm = new Map(projects.map(p => [p.id, String(p.name || '').replace(/^Agent:\s*/, '')]));
     const w = queue.filter(x => x.status === 'waiting'); return { waiting: w.length, items: w.map(x => ({ id: x.id, agent: nm.get(x.agent) || x.agent, kind: x.kind, title: x.title, options: x.options || null })) };
+  }
+  if (name === 'jarvis_agent_schedule') {
+    const ps = (await all(db, 'projects')).filter(p => p.agent), q = String(a.agent || '').toLowerCase().replace(/\bagent\b/g, '').trim();
+    const nm = p => String(p.name || '').replace(/^Agent:\s*/, '').toLowerCase();
+    const m = ps.filter(p => nm(p) === q).concat(ps.filter(p => nm(p) !== q && (nm(p).includes(q) || q.includes(nm(p)))));
+    if (!m.length) return { saved: false, reason: 'No agent by that name.', agents: ps.map(p => nm(p)) };
+    const p = m[0], D = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], dow = Math.max(0, D.indexOf(a.weekday || 'Wednesday'));
+    const time = /^\d\d:\d\d$/.test(a.time || '') ? a.time : '18:00';
+    const sc = a.freq === 'off' ? { freq: 'off' } : a.freq === 'daily' ? { freq: 'daily', time } : a.freq === 'weekly' ? { freq: 'weekly', dow, time } :
+      { freq: 'monthly', time, ...(a.which === 'date' ? { dom: Math.max(1, Math.min(28, +a.date || 1)) } : a.which && a.which !== 'last' ? { nth: +a.which, dow } : { last: true, dow }) };
+    const at = t12(sc.time), N = ['', '1st', '2nd', '3rd', '4th'];
+    sc.text = sc.freq === 'off' ? 'Only when asked' : sc.freq === 'daily' ? `Every day at ${at}` : sc.freq === 'weekly' ? `Every ${D[sc.dow]} at ${at}` : (sc.last ? `Last ${D[sc.dow]} of the month` : sc.nth ? `${N[sc.nth]} ${D[sc.dow]} of the month` : `Day ${sc.dom} of the month`) + ` at ${at}`;
+    await put(db, 'projects', p.id, { ...p, schedule: sc, up: nowIso() }, { kind: 'set' });
+    return { saved: true, agent: String(p.name).replace(/^Agent:\s*/, ''), schedule: sc.text };
   }
   if (name === 'sync_changes') {
     const since = +a.since || 0;

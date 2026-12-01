@@ -18,7 +18,9 @@ weeks is switched off. No names, fees or other personal data belong in this fold
 
 ## Agent list (status, 2026-11-27)
 Each is a project in Jarvis with its four stages as tasks. Paused ones are ideas or waiting their turn.
-- Active: Centre Admin (stage 1 pending), Makeup Balance (stage 1 dry run done, rulings pending).
+- Active: Centre Admin, a **lead** agent (`ag_centre_admin`, `lead:true`): runs its helpers in order and gives one summary.
+  - Helpers (`parent:'ag_centre_admin'`): Makeup Balance (`ag_makeup_balance`, live with approve-then-save), then
+    Fee Notes (`ag_fee_notes`, stage 2 written; job in `centre-admin/fee-notes/`).
 - Paused, in build order: Marketing, Front Desk, Business Advisor, Balance Coach.
 - Ideas, paused: Video Editor (raw footage to a finished edit), Carousel Maker (one idea to every slide), Email
   Marketer (newsletters), SEO and AEO (posts that rank on search and in AI answers), AI Sales Rep (enquiries, finding
@@ -85,3 +87,11 @@ and dry runs, and takes its open questions to him one at a time. They do not cha
 - If the agent project has `saveOnApprove: true` and a linked `trigger`, the app starts one Run now about a minute after
   his last approval (batched), with REQUEST "Save the drafts he approved…". Its run-now task must be the live version
   (saves allowed only for approved drafts) and must have the connectors attached.
+
+## Leads, helpers and schedules (from v84)
+- A helper has `parent: '<lead id>'`; the Agents tab shows helpers next to their lead. Marketing's sub-agents work the same way.
+- Each agent's schedule lives on its project: `schedule: {freq: off|daily|weekly|monthly, time:'HH:MM', dow:0-6 (Sun=0),
+  last:true | nth:1-4 | dom:1-28, text}`. He sets it on the agent's page (Change) or by voice (`jarvis_agent_schedule`).
+- The lead's scheduled run wakes at the earliest helper time and runs whichever helpers are due (their schedule says
+  today and the time has passed, and they haven't run since); Run now runs all of them in order.
+- Each helper's standing rules are its own `instr`, given in its Talk tab; the lead's `instr` applies to the lead only.

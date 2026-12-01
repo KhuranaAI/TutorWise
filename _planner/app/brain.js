@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=81;
+const BUILD=82;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2003,8 +2003,10 @@ function agMap(T){const J=[175,58],H={centre:[70,70,[100,260],46],marketing:[280
 function agTile(p,small){const s=agState(p),w=qWait(p.id).length,c=`var(${AGT[agTeam(p)].c})`;
   return `<button class="agi${small?' sm':''}${s.on?' on':''}" style="--tc:${c}" data-act="agOpen" data-id="${p.id}" aria-label="${esc(agName(p))}: ${s.label}${w?', '+w+' waiting':''}"><span class="agx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${agIcon(p)}"/></svg>${w?`<i>${w}</i>`:''}</span><b>${esc(agName(p).replace(/\s*\(.*\)$/,''))}</b><small style="color:${s.col}">${s.label}</small></button>`}
 renderNLAgents=function(){const el=$('v-agents');if(!el)return;const T=agTeams(),l=agents(),w=qWait(),reh=l.filter(p=>agState(p).label==='Rehearsal'||agState(p).label==='By hand').length;
-  const sec=k=>{const a=T[k];if(!a.length)return'';const lead=k==='marketing'&&a[0]?.id==='ag_marketing';
-    return `<section class="agsec"><div class="agsh"><i style="background:var(${AGT[k].c})"></i><h3>${AGT[k].n}</h3><small>${lead?`lead + ${a.length-1} sub-agents`:a.length+' agent'+(a.length>1?'s':'')}</small></div><div class="agig">${a.map((p,i)=>agTile(p,lead&&i>0)).join('')}</div></section>`};
+  const sec=k=>{const a=T[k];if(!a.length)return'';const ids=new Set(a.map(p=>p.id)),kids=p=>a.filter(x=>x.parent===p.id),roots=a.filter(x=>!x.parent||!ids.has(x.parent));
+    const leads=roots.filter(r=>kids(r).length),singles=roots.filter(r=>!kids(r).length),nh=a.length-roots.length;
+    const lg=leads.map(r=>{const c=kids(r);return `<div class="aglead"><div class="agig">${agTile(r,false)}${c.map(x=>agTile(x,true)).join('')}</div><small class="m">${esc(agName(r))} leads ${c.length} helper${c.length>1?'s':''}</small></div>`}).join('');
+    return `<section class="agsec"><div class="agsh"><i style="background:var(${AGT[k].c})"></i><h3>${AGT[k].n}</h3><small>${a.length} agent${a.length>1?'s':''}${nh?` · ${nh} helper${nh>1?'s':''} under a lead`:''}</small></div>${lg}${singles.length?`<div class="agig">${singles.map(p=>agTile(p,false)).join('')}</div>`:''}</section>`};
   el.innerHTML=`<p class="m" style="margin:2px 0 10px">${l.length} agents · ${reh} being trained${w.length?` · <b style="color:var(--needt,var(--need))">${w.length} waiting for you</b>`:''}</p>
     <div class="card agmapc">${agMap(T)}<div class="aglg"><span>Filled = running</span><span>Ring = planned or paused</span></div></div>
     ${w.length?`<button class="lnk agt" data-act="nlWait" aria-expanded="${!!S.nlWait}"><span class="grow">${w.length} waiting for you<small>Approve, edit, answer or reject</small></span></button>${S.nlWait?waitList(''):''}`:''}
@@ -2319,6 +2321,36 @@ function syLine(){const a=SY.at?Math.round((Date.now()-SY.at)/6e4):null;return `
 {const _ss83=settingsSheet;settingsSheet=function(){_ss83.apply(this,arguments);try{const lb=$('lookBox');if(lb&&!$('syLine'))lb.insertAdjacentHTML('afterend',syLine())}catch(e){}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=sySync]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();jvSync(true)},true);
 setInterval(()=>jvSync(false),20000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>jvSync(true),1500)});setTimeout(()=>jvSync(true),8000);
+/* ---------- v84: each agent's schedule, set on its page (or by voice); the lead runs whichever helpers are due ---------- */
+const DOWN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],NTH=['','1st','2nd','3rd','4th'];
+function schText(s){if(!s||s.freq==='off'||!s.freq)return'Only when asked (Run now)';const at=s.time?' at '+t12(s.time):'';
+  if(s.freq==='daily')return'Every day'+at;if(s.freq==='weekly')return'Every '+DOWN[+s.dow||0]+at;
+  if(s.freq==='monthly')return(s.last?'Last '+DOWN[+s.dow||0]+' of the month':s.nth?NTH[s.nth]+' '+DOWN[+s.dow||0]+' of the month':'Day '+(s.dom||1)+' of the month')+at;return s.text||'Custom'}
+function schNext(s,from){if(!s||!s.freq||s.freq==='off')return null;const td=from||today(),tm=s.time||'09:00',nowT=nowHM();
+  const ok=d=>d>td||(d===td&&tm>nowT);
+  for(let i=0;i<400;i++){const d=addD(td,i),w=dowOf(d),dm=+d.slice(8);let hit=false;
+    if(s.freq==='daily')hit=true;else if(s.freq==='weekly')hit=w===+s.dow;
+    else if(s.freq==='monthly'){if(s.last)hit=w===+s.dow&&+addD(d,7).slice(5,7)!==+d.slice(5,7);else if(s.nth)hit=w===+s.dow&&Math.ceil(dm/7)===+s.nth;else hit=dm===(+s.dom||1)}
+    if(hit&&ok(d))return{d,t:tm}}return null}
+const schNextTxt=s=>{const n=schNext(s);return n?`${dayName(n.d)} at ${t12(n.t)}`:'not scheduled'};
+function schSheet(p){const s=p.schedule||{freq:'off'},o=(v,l,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`;
+  const wh=s.last?'last':s.nth?String(s.nth):s.dom?'dom':'last';
+  sheet(`<h3 style="font:700 20px var(--hd,var(--disp));margin:0">${esc(agName(p))}: schedule</h3><p class="why" style="margin:4px 0 10px">${p.parent?'Its lead runs it at this time.':'When it runs by itself. Run now always works too.'}</p>
+    <label for="scF">How often</label><select id="scF">${o('off','Only when I ask',s.freq)}${o('daily','Every day',s.freq)}${o('weekly','Every week',s.freq)}${o('monthly','Every month',s.freq)}</select>
+    <label for="scW">Which</label><select id="scW">${o('last','Last',wh)}${o('1','1st',wh)}${o('2','2nd',wh)}${o('3','3rd',wh)}${o('4','4th',wh)}${o('dom','A date (day of the month)',wh)}</select>
+    <label for="scD">Day</label><select id="scD">${DOWN.map((d,i)=>o(i,d,s.dow??3)).join('')}</select>
+    <label for="scM">Date (if "a date")</label><input id="scM" type="number" min="1" max="28" value="${+s.dom||1}">
+    <label for="scT">Time</label><input id="scT" type="time" value="${s.time||'18:00'}">
+    <div class="row" style="margin-top:12px;gap:8px"><button class="sm" data-act="scSave" data-id="${p.id}">Save</button><button class="sm ghost" data-act="close">Cancel</button></div>`)}
+async function schSave(id){const p=S.projects.find(x=>x.id===id);if(!p)return;const f=$('scF').value,w=$('scW').value;
+  const s=f==='off'?{freq:'off'}:{freq:f,time:$('scT').value||'18:00',...(f==='weekly'||(f==='monthly'&&w!=='dom')?{dow:+$('scD').value}:{}),...(f==='monthly'?(w==='last'?{last:true}:w==='dom'?{dom:Math.max(1,Math.min(28,+$('scM').value||1))}:{nth:+w}):{})};
+  s.text=schText(s);await db.doc('projects/'+id).update({schedule:s,up:stamp()});p.schedule=s;$('sheet').hidden=true;toast(`${agName(p)}: ${s.text}.`,2200);renderNLAgents()}
+{const _ap84=agPage;agPage=function(p){let h=_ap84(p);const s=p.schedule,lead=S.projects.find(x=>x.id===p.parent);
+  const kids=S.projects.filter(x=>x.agent&&x.parent===p.id);
+  const line=kids.length?`Runs its helpers: ${kids.map(k=>esc(agName(k))+' ('+esc(schText(k.schedule))+')').join(', ')}`:`Schedule: ${esc(schText(s))}${s&&s.freq&&s.freq!=='off'?' · next '+esc(schNextTxt(s)):''}${lead?' · run by '+esc(agName(lead)):''}`;
+  return h.replace(/<div class="agft"><span>Next run: [^<]*<\/span>/,()=>`<div class="agft"><span>${line}${kids.length?'':` <button class="sm ghost" data-act="scOpen" data-id="${p.id}" style="padding:2px 6px">Change</button>`}</span>`)}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=scOpen],[data-act=scSave]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
+  const p=S.projects.find(x=>x.id===b.dataset.id);if(!p)return;try{if(b.dataset.act==='scOpen')schSheet(p);else await schSave(p.id)}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}},true);
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}
