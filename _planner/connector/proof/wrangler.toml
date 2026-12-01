@@ -1,0 +1,8 @@
+name = "jarvis-test"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jarvis-test"
+database_id = "REPLACE_AFTER_CREATE"
