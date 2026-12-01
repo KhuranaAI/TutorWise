@@ -28,6 +28,14 @@ not clear it; the student has to do that many hours on top of the month's quota.
 reporting month. Anything owed from before that (for example a short week the scheduler files under September) is the
 student's opening balance, kept as an entry in the manual-adjustments list with reason "opening balance".
 
+## Cleared makeups (owner's ruling, 2026-12-01)
+The scheduler records every "Clear makeups" (list_makeup_clears: date, student, hours, reason). A clear means the owed
+hours were settled another way (usually credited on a bill), so they are never counted again. For a student with a
+clear, the balance starts at 0 on the clear date: count only the finished weeks after it (manual entries dated after it
+still apply; the opening balance and earlier manual entries do not). Cross-check each clear against a credit in Billing
+for that month and flag it if none is found. Say the clear in the breakdown, e.g. "Cleared 4 h on Nov 30 (credited on
+Dec bill); counted from the week of Dec 7."
+
 ## Step 1: closed months (billed against attended)
 For each finished month:
 1. Hourly students: billed hours = the hours on that month's tuition charge in Billing.
@@ -72,6 +80,14 @@ wk Nov 16 4h (0). Week of Nov 23 not yet counted."
 ## Step 5: report
 In short sentences: who is owed hours (highest first); who has done extra; who is at zero; anything flagged in step 3
 that needs the owner's answer.
+
+Every student gets a breakdown, changed or not, in this order, one short line each, ending with the total:
+- Opening balance or last clear (date, hours).
+- Each closed month: "Oct: billed 16 h (sheet 4 h/wk x 4), attended 12 h -> +4". Name bought hours and credits.
+- Each counted week of the current month: "wk Nov 23: 3 h of 4 -> +1".
+- Each manual entry: "+1 opening balance (Oct 1)".
+- "Total +3 h (stored 2 h)".
+A draft's body is that student's breakdown. Sources it could not read are named at the top of the run summary.
 
 ## When to run
 After each week finishes (Friday, after attendance is logged) for the week-by-week part, and once at month end for the
