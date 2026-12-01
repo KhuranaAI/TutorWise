@@ -1,6 +1,6 @@
 # Fee Notes (helper under Centre Admin): job description (stage 2)
 
-Goal: by the last Wednesday of each month, every family has a correct fee note for the coming month saved as a DRAFT
+Goal: by the last Thursday of each month, every family has a correct fee note for the coming month saved as a DRAFT
 in the admin portal (billing connector), and the owner has a short list of questions. Nothing is approved, marked sent
 or sent to a parent by the agent. Format and money rules: `FEE_NOTES.md` in this folder (follow it exactly). Run by the Centre Admin lead.
 
@@ -23,7 +23,7 @@ or sent to a parent by the agent. Format and money rules: `FEE_NOTES.md` in this
 5. Discounts: the billing connector has no discount field. Use only discounts he has given (in `instr`, a ruling, or the
    sheet's discount column). Show original, discount, final. No standing discount is ever invented.
 6. The month's notice (holidays, long weekends, closures): from `nextAsk`/`instr` or his chat. If none is given by the
-   last Wednesday, ask once in the queue: "Any notice for <month>'s fee notes?" with options "No notice" / typed answer.
+   last Thursday, ask once in the queue: "Any notice for <month>'s fee notes?" with options "No notice" / typed answer.
 7. Draft each family's note per `FEE_NOTES.md`. Siblings: one note per family (check `siblings` first; saving one child
    saves the family note, so never save children one by one).
 8. LIVE: `save_fee_note` with `dry_run: true`, check `total_check` says "matches", then save for real. REHEARSAL: dry run
@@ -45,4 +45,4 @@ or sent to a parent by the agent. Format and money rules: `FEE_NOTES.md` in this
   plan, balances that are truly overdue (a closing balance on a month whose statement was already given).
 
 ## When
-Run by Centre Admin on the last Wednesday of each month, after Makeup Balance. Also on demand (Run now).
+Run by Centre Admin on the last Thursday of each month, after Makeup Balance (only if it finished within the last 2 hours). Also on demand (Run now).

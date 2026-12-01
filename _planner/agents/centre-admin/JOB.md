@@ -22,8 +22,19 @@ results to the records (scheduler, billing, Jarvis) and the next one reads them.
    result in one or two lines; each helper's questions and drafts go to the queue under the helper's own agent id.
 
 ## When
-Each helper has its own schedule, set by the owner. The lead's schedule wakes up at the earliest of them and runs
-whichever helpers are due; Run now runs all of them in order.
+- Makeup Balance: once every week.
+- Fee Notes: the last Thursday of each month (roughly; the owner may move it).
+- On a Fee Notes day the lead runs Makeup Balance first, waits for it to finish, then starts Fee Notes about 20 minutes
+  later. Fee Notes never starts unless Makeup Balance finished successfully within the last 2 hours (check its latest
+  `agentruns` record: status "done", finishedAt within 2 hours). If not, run Makeup Balance first; if it fails, stop and
+  say so instead of drafting notes on stale makeup hours.
+- Run now runs all helpers in this order.
+More helpers and timing details will be added as they are built.
+
+## Approvals (for now)
+- Makeup balance changes: proposed only, each waits for the owner's yes in the queue; the Makeup Balance helper does
+  not apply them itself. Expect this for the first 4 to 5 months; he will say when it changes.
+- Fee notes: saved as drafts in the admin portal; he approves and sends them himself.
 
 ## Connectors
 The union of the helpers': TutorWise Billing, TutorWise Scheduler, Google Drive, Google Sheets.
