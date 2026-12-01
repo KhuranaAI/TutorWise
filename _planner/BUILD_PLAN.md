@@ -693,3 +693,26 @@ open a specific chat yet; the send list uses WhatsApp's share link (the chat is 
 ### v81 (BUILD 79) — see that approvals saved
 - Agent Output shows "Recently approved" (last 2 days): each approved draft as "Approved · saves on the next run",
   "Saving now…", "Saved <when>" or "Not saved: <error>", read from the queue item's status.
+### v82 (BUILD 80) — quiet after 8, Sunday catch-up, written-off days (Dec 1)
+- `settings.quietAt` (20:00): after it, no new questions are generated and the nightly plan sheet does not open or speak
+  by itself (it plans silently; a "Tomorrow is planned" card opens it). Every day, weekends included; weekend daytime is
+  not quiet. Nothing counts as urgent yet.
+- `settings.qMax` (20): open questions allowed at once (was 12). No daily cap.
+- Sunday catch-up: optional card on Sundays from 5 pm, opens the weekly review; never pushed.
+- `days/<date>.off` writes a weekday off (offDay). Holiday break: Dec 24, 25, 31, Jan 1 off. `days/2026-12-05.workDay`.
+- Projects: Holiday break (Dec 24 – Jan 4), Home lab (Dell home server, pinned Mon Dec 28), Security audit (2–3 days,
+  he picks; decision task due Dec 20).
+
+## Standing rule (home lab, from Dec 1)
+Everything built from now on must be able to move to his own server: records in one plain database file (SQLite),
+agent jobs as plain text, connector code he can run himself.
+
+## Roadmap, after the connector works
+- Guided voice sessions through Claude voice: one phrase and Jarvis leads, one item at a time, hands-free, until done or
+  "stop". Sessions: "questions", "log my classes" (each of today's students: attendance and what they did, to the
+  scheduler and teacher portal), "yesterday's review", "what do my agents need", "plan tomorrow"; master phrase "let's
+  do a briefing" (or "productive meeting") runs them in order.
+- Nothing falls through: every errand or purchase gets a "by" date (Jarvis guesses if none), reminders escalate as it
+  ages, overdue items come up in the next voice session.
+- Batching: like tasks (parent messages, orders, calls, errands) grouped into one block on the plan, e.g. "5 parent
+  messages, 15 min", each message pre-drafted, with a send list.

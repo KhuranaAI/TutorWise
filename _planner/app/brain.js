@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=79;
+const BUILD=80;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -99,7 +99,7 @@ function teachOf(d){d=d||today();const st=S.settings,w=dowOf(d);if(w<1||w>5)retu
   return linked()?null:{s:st.teachStart,e:st.teachEnd}}
 /* weekends are his own time unless he says he is working (or sets weekends to be planned like any day) */
 const wkndMode=()=>['off','light','work'].includes(S.settings.weekend)?S.settings.weekend:'light';
-const offDay=d=>isWE(d)&&wkndMode()!=='work'&&!dayDoc(d).workDay;
+const offDay=d=>(isWE(d)&&wkndMode()!=='work'&&!dayDoc(d).workDay)||!!dayDoc(d).off;
 const OFFCATS={personal:1,home:1,people:1,health:1};
 /* may the app put this on that day by itself? What he put there himself, or what is due that day, always stays */
 function autoOkOn(t,d){if(!offDay(d))return true;if((t.pin||hm(t.at||''))&&t.day===d)return true;if(t.due===d)return true;if(wkndMode()==='off')return false;return ctxOf(t)!=='work'&&!isFill(t)&&!t.messy}
@@ -475,7 +475,7 @@ function brainToday(){FM.clear();const top=$('brainBox'),el=$('brainBox2');if(!t
   if(S.stale)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">This copy of Jarvis is out of date</div><div class="m">A newer version is open somewhere else. Reload so the two don’t undo each other’s changes.</div><div class="row" style="margin-top:8px"><button class="sm pri" data-act="reload">Reload</button></div></div>`);
   else if(S.ghost&&Date.now()-S.ghost<15*6e4)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">An old copy of Jarvis is open somewhere</div><div class="m">It keeps saving over your day, so this screen can look out of date. Close Jarvis on your other devices (and quit the installed app on your computer), then open it again.</div></div>`);
   else if(S.hot&&Date.now()<S.hot)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">Catching up</div><div class="m">A lot just came in at once, so I’m holding my own re-planning for a couple of minutes. Everything you do still saves.</div></div>`);
-  {const rc=rvCard();if(rc)a.push(rc);const at=agTodayCard();if(at)a.push(at);const ln=lnTodayCard();if(ln)a.push(ln)}
+  {const rc=rvCard();if(rc)a.push(rc);const at=agTodayCard();if(at)a.push(at);const ln=lnTodayCard();if(ln)a.push(ln);try{const sc=sunCard();if(sc)a.push(sc);const nc=nightCard();if(nc)a.push(nc)}catch(e){}}
   if(nowHM()>=planAt()&&!dd.night&&!offDay(addD(td,1)))a.push(`<div class="card" style="margin-top:12px"><div class="row" style="flex-wrap:nowrap"><div class="grow"><div class="t" style="font-size:15px">Plan tomorrow</div><div class="m">Two minutes: tomorrow’s timeline${notesOf('inbox').length?' and your inbox':''}.</div></div><button class="sm pri" data-act="nightNow">Start</button></div></div>`);
   else if(dd.night&&nowHM()>=planAt())a.push(`<div class="row" style="margin-top:12px"><button class="sm" data-act="nightShow">Tomorrow’s plan</button>${notesOf('inbox').length?`<button class="sm" data-act="notes" data-k="inbox">Inbox · ${notesOf('inbox').length}</button>`:''}</div>`);
   a.push(`<div data-feat="focus">${focusLine()}</div>`);{const hb=S.hab.get(td)||{},left=dailyHabs().filter(h=>!hb[h.k]);if(nowHM()>='20:30'&&left.length&&dd.streakAsk!==td)a.unshift(`<div class="card" style="margin-top:12px"><div class="t" style="font-size:15px">Which streaks did you hit today?</div><div class="chips" style="flex-wrap:wrap;margin-top:8px">${left.map(h=>`<button data-act="habDone" data-k="${h.k}">${esc(h.name)}</button>`).join('')}<button class="ghost" data-act="streakSkip">That’s all</button></div></div>`)}top.innerHTML=a.join('');
@@ -1348,11 +1348,11 @@ function qCard(lim){const l=qOpen();if(!l.length)return'';const L=l.slice(0,lim|
     return `<div class="item"><div class="t" style="font-size:15px">${esc(q.q)}</div>${t&&q.kind!=='ask'?`<div class="m">${esc(T(t))}${projOf(t)?' · '+esc(projOf(t).name):''}</div>`:''}<div class="row" style="margin-top:6px">${q.kind==='done'?btn(q,'done','Done','pri')+btn(q,'todo','Still to do')+btn(q,'drop','Drop it','ghost'):q.kind==='wait'?btn(q,'back','It came through','pri')+btn(q,'still','Still waiting')+btn(q,'drop','Drop it','ghost'):''}<button class="sm ghost" data-act="qSay" data-id="${q.id}">Answer…</button><button class="sm ghost" data-act="qAns" data-id="${q.id}" data-v="skip" aria-label="Not now">Not now</button></div></div>`}).join('')}${l.length>L.length?`<div class="row" style="margin-top:6px"><button class="sm ghost" data-act="qMore" style="padding-left:0">Show all ${l.length}</button></div>`:''}</div>`}
 /* the questions write themselves from the list: things that slid, sat untouched, or wait on someone */
 async function qGen(){if(!db||!S.loaded||!autoOk())return;const td=today(),have=new Map(S.qs.map(q=>[q.tid,q])),fresh=t=>{const q=have.get(t.id);return !q||(q.ans&&-dayDiff(dayOf(q.ansAt||q.at))>=10&&q.ans!=='drop')};
-  if(qOpen().length>=12)return;const out=[],age=t=>-dayDiff(dayOf(t.up)||t.since||td);
+  if(qOpen().length>=qMaxOpen())return;const out=[],age=t=>-dayDiff(dayOf(t.up)||t.since||td);
   for(const t of S.tasks.values()){if(t.daily||t.chore||t.person||t.noq||isRtn(t))continue;
     const made=-dayDiff(t.since||dayOf(t.up)||td);if(t.s==='ready'&&made>=4&&(inPlan(t)||t.proj||t.carried||(t.defer||0)>=1)&&fresh(t))out.push({t,kind:'done',q:'Is this done?',pr:(inPlan(t)?3:0)+(t.proj?1:0)+Math.min(3,(t.defer||0))+(t.carried?2:0)+Math.min(3,made/7)});
     else if(t.s==='waiting'&&age(t)>=3&&fresh(t))out.push({t,kind:'wait',q:t.wait?`Has ${t.wait} got back to you?`:'Is this still on hold?',pr:2})}
-  out.sort((a,b)=>b.pr-a.pr);const n=Math.max(0,12-qOpen().length);
+  out.sort((a,b)=>b.pr-a.pr);const n=Math.max(0,qMaxOpen()-qOpen().length);
   for(const x of out.slice(0,n)){const doc={tid:x.t.id,kind:x.kind,q:x.q,pr:x.pr,at:stamp(),ans:null};await db.doc('questions/q_'+x.t.id).set(doc).catch(()=>{})}}
 async function qAnswer(q,v){const t=S.tasks.get(q.tid);
   if(v==='done'&&t)await finishTask(t.id,'answered a question');
@@ -2270,6 +2270,18 @@ function agAutoSave(qid){const x=S.queue.find(y=>y.id===qid);const p=x&&S.projec
   S.asT=S.asT||{};clearTimeout(S.asT[p.id]);const go=async()=>{if(agRunning(p.id)){S.asT[p.id]=setTimeout(go,120000);return}
     const r=await agRunNow(p,'Save the drafts he approved (status "approved"), then mark each one saved.');toast(r.ok?`Saving your approvals: ${agName(p)} is running now.`:r.msg,3200)};
   S.asT[p.id]=setTimeout(go,60000);toast(`${agName(p)} will save your approvals in about a minute.`,2200)}
+/* ---------- v82: quiet after 8 pm (no new questions, no sheets opening by themselves), Sunday catch-up card, written-off days ---------- */
+const qMaxOpen=()=>+S.settings.qMax||20;
+const quietAt=()=>hm(S.settings.quietAt||'')?S.settings.quietAt:'20:00';
+const isQuiet=()=>nowHM()>=quietAt();
+document.addEventListener('pointerdown',()=>{S.lastTap=Date.now()},true);document.addEventListener('keydown',()=>{S.lastTap=Date.now()},true);
+const byHim=()=>Date.now()-(S.lastTap||0)<4000;
+{const _qg82=qGen;qGen=async function(){if(isQuiet())return;return _qg82.apply(this,arguments)}}
+{const _nl82=nightly;nightly=async function(){if(isQuiet()&&!byHim()){S.nightTxt=await nightPlan();S.nightWaiting=true;try{renderToday()}catch(e){}return}S.nightWaiting=false;return _nl82.apply(this,arguments)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=nightOpen]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();S.nightWaiting=false;nightSheet(addD(today(),1),S.nightTxt||'');try{renderToday()}catch(er){}},true);
+function sunCard(){if(dowOf(today())!==0||nowHM()<'17:00'||!S.loaded)return'';
+  return `<button class="lnk" data-act="weekReview"><span class="grow">Sunday catch-up<small>Optional: the week that was, and what’s coming. Start it when you like.</small></span></button>`}
+function nightCard(){if(!S.nightWaiting||!isQuiet())return'';return `<button class="lnk" data-act="nightOpen"><span class="grow">Tomorrow is planned<small>Quiet hours: open it when you want to look.</small></span></button>`}
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}
