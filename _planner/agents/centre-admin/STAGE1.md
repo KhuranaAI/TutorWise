@@ -44,3 +44,41 @@ Still to do with the owner before stage 2:
 - Confirm the billing basis for the coming month (in advance on planned hours, or the past month's delivered hours).
 - Walk one statement end to end (`get_statement`, the document link, `mark_statement_given`) in dry-run.
 - Close the month once the last day's lessons are marked, and note what changes.
+
+## Session 2: next month's fee notes saved to the admin portal, 2026-11-29
+
+Where things stand: every lesson in the month being closed is marked. The coming month's charges were already in the
+ledger. Fee notes are now saved as drafts in the admin portal (billing connector `save_fee_note`) and wait there for his
+approval. Nothing was approved, marked sent or sent to a parent.
+
+Steps, in order:
+1. Billing `month_overview` for the month being closed and for the next month; scheduler `month_summary` for the month
+   being closed.
+2. Read his fee spreadsheet (Drive, the current school year's income calculations, one tab per month). **This is the
+   source of truth for hours and fees, and its columns are the note format**: lessons per week, total lessons, hourly
+   rate, supply fee, additional fees with their note (balance owed, credit, renewal), total due.
+3. Check each row's total due against the ledger (`get_statement`). All matched this time.
+4. `save_fee_note` per family: dry run on the first one, then saved. Siblings paired in billing get ONE note covering
+   all of them, with a subtotal per child and the family total.
+5. Students with an open question are held back and asked about, not saved.
+
+Mistakes to design out:
+- Read his past chats for the note format before asking him. He had already said where it was and was angry to be
+  asked again. Order to look in: the fee spreadsheet's tab for the month, his memory notes in Jarvis, then ask.
+- Two siblings were saved one after the other: the second save overwrote the first family note. Rule: check siblings
+  first (dry run shows `students`), write one combined note per family, never one per child.
+- Earlier rehearsal runs had no billing connector attached and made estimates. Rule: if billing or the scheduler is not
+  attached, stop and say so; never estimate fees.
+- A previous balance is carried by the ledger. Show it as a line in the note; never add a charge for it.
+- Rehearsal runs only ever wrote to the Jarvis queue, so he saw nothing in the portal. He wants every run's notes to show
+  up under each student in the portal. Drafts there are safe: they need his approval before anything is sent.
+
+Open: one student's hours for next month (the ledger and sheet still show the full month; he ruled half). One student's
+subscription renewal covers part of the month, so that note is $0 with an explanation; confirm that's how he wants it.
+
+### Session 2, corrections from the owner (same day)
+- Notes need a friendly, varied greeting; the month's notice goes at the top; each child's weekly schedule goes under
+  the money (from the scheduler timetable); makeup hours owed are shown; lessons are written as "lessons × hours".
+- Two students are on discounted rates; the admin connector holds no discount field, so the rate must come from him.
+- The timetable can disagree with the billed weekly hours; those notes are held and asked about.
+- He spells it "center" in anything sent out.
