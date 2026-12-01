@@ -1,0 +1,147 @@
+// Jarvis connector (step 2): a remote MCP server for Claude voice and chat, over Streamable HTTP (JSON responses).
+// Cloudflare Worker + D1 (SQLite): one generic document table (same shape as the Jarvis database) + a change log.
+// Runs anywhere wrangler/workerd runs (home-lab rule). Access: the URL path must contain the secret MCP_TOKEN.
+// Step 2 works on a COPY of the records; HQ keeps using its own database until he flips the switch (step 3).
+
+const PROTOCOL = '2025-06-18';
+const nowIso = () => new Date().toISOString();
+const tz = 'America/Toronto';
+const ymd = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const hm = (d = new Date()) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+const addD = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const t12 = (s) => { if (!s || !/^\d\d:\d\d$/.test(s)) return s || null; let [h, m] = s.split(':').map(Number); const ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return m ? `${h}:${String(m).padStart(2, '0')} ${ap}` : `${h} ${ap}`; };
+const OPEN = (t) => t && !['done', 'parked', 'recurring', 'idea'].includes(t.s) && !t.daily && !t.chore;
+
+const INSTRUCTIONS = `Jarvis is Nimish's personal planner (he runs TutorWise, a tutoring centre). These tools read and change his Jarvis records.
+Rules: call him sir. Use 12-hour times. Keep spoken answers short and plain. Never invent tasks, dates, prices or facts; if something isn't in Jarvis, say so. Never volunteer fees or amounts. Weekends are days off unless a day is marked a work day; Dec 24, 25, 31 and Jan 1 are written off. Quiet after 8 pm: don't raise new questions then unless he asks.
+Start with jarvis_overview when he asks what's on, what's next, or how the day looks. Before adding a task, the tool checks for a duplicate; tell him if one exists. Say back exactly what changed.
+NOTE: this is a working copy for testing; the Jarvis app on his screen does not see these changes yet.`;
+
+const S = (props, req = []) => ({ type: 'object', properties: props, required: req, additionalProperties: false });
+const TOOLS = [
+  { name: 'jarvis_overview', description: "Today in Jarvis: the date and time, today's plan (picks in order), what's due in the next 3 days, today's calendar, how many questions and agent items wait for him, and his last few messages. Use first for 'what's on', 'what's next', 'how's my day'.", inputSchema: S({ date: { type: 'string', description: 'YYYY-MM-DD; omit for today' } }), annotations: { readOnlyHint: true, title: 'Jarvis: overview' } },
+  { name: 'jarvis_search', description: 'Find tasks, projects, notes or calendar events by words in their text.', inputSchema: S({ q: { type: 'string' }, include_done: { type: 'boolean', description: 'Also search finished and parked tasks' } }, ['q']), annotations: { readOnlyHint: true, title: 'Jarvis: search' } },
+  { name: 'jarvis_add_task', description: 'Add a task to his week list. Give a short clear title. Add due only if he gave a date or a "by" day.', inputSchema: S({ title: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, notes: { type: 'string' }, area: { type: 'string', description: 'e.g. centre, home, health, growth, people' }, minutes: { type: 'integer' } }, ['title']), annotations: { title: 'Jarvis: add task' } },
+  { name: 'jarvis_update_task', description: "Change a task: title, due date, notes, length, or status (ready, waiting, parked). Find it by id or words from its title.", inputSchema: S({ id: { type: 'string' }, match: { type: 'string', description: 'words from the title' }, title: { type: 'string' }, due: { type: 'string' }, notes: { type: 'string' }, minutes: { type: 'integer' }, status: { type: 'string', enum: ['ready', 'waiting', 'parked'] }, waiting_on: { type: 'string' } }), annotations: { title: 'Jarvis: change task' } },
+  { name: 'jarvis_done', description: 'Mark a task done, by id or by words from its title.', inputSchema: S({ id: { type: 'string' }, match: { type: 'string' } }), annotations: { title: 'Jarvis: mark done' } },
+  { name: 'jarvis_note', description: "Save something he said for Jarvis to sort later (an idea, a thought, a change of plan) when it isn't clearly one task.", inputSchema: S({ text: { type: 'string' } }, ['text']), annotations: { title: 'Jarvis: note' } },
+  { name: 'jarvis_add_event', description: 'Put something on his calendar. Times 24-hour HH:MM; leave times out for all-day.', inputSchema: S({ title: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' }, start: { type: 'string' }, end: { type: 'string' }, where: { type: 'string' } }, ['title', 'date']), annotations: { title: 'Jarvis: add event' } },
+  { name: 'jarvis_questions', description: "The open questions Jarvis has for him (e.g. 'Is this done?'), highest priority first.", inputSchema: S({ limit: { type: 'integer' } }), annotations: { readOnlyHint: true, title: 'Jarvis: open questions' } },
+  { name: 'jarvis_answer', description: "Record his answer to one of Jarvis's open questions (by id). If he says a task is done, also call jarvis_done.", inputSchema: S({ id: { type: 'string' }, answer: { type: 'string' } }, ['id', 'answer']), annotations: { title: 'Jarvis: answer question' } },
+  { name: 'jarvis_agents', description: "What his agents (Centre Admin, Makeup Balance, ...) are waiting on him for: their open questions and drafts.", inputSchema: S({}), annotations: { readOnlyHint: true, title: 'Jarvis: agents waiting' } },
+];
+
+async function all(db, col) { const { results } = await db.prepare('SELECT id,json,version FROM docs WHERE col=?').bind(col).all(); return results.map(r => ({ id: r.id, _v: r.version, ...JSON.parse(r.json) })); }
+async function get(db, col, id) { const r = await db.prepare('SELECT json,version FROM docs WHERE col=? AND id=?').bind(col, id).first(); return r ? { id, _v: r.version, ...JSON.parse(r.json) } : null; }
+async function put(db, col, id, data) {
+  const clean = { ...data }; delete clean.id; delete clean._v;
+  await db.batch([db.prepare('INSERT INTO docs (col,id,json,version,updated_at) VALUES (?,?,?,1,?) ON CONFLICT(col,id) DO UPDATE SET json=excluded.json, version=docs.version+1, updated_at=excluded.updated_at').bind(col, id, JSON.stringify(clean), nowIso()),
+    db.prepare('INSERT INTO changes (col,id,at) VALUES (?,?,?)').bind(col, id, nowIso())]);
+}
+const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function findTask(tasks, a, openOnly = true) {
+  if (a.id) { const t = tasks.find(x => x.id === a.id); return t ? { t } : { err: 'No task has that id.' }; }
+  const q = String(a.match || '').toLowerCase().trim(); if (!q) return { err: 'Say which task (id or words from its title).' };
+  const words = q.split(/\s+/); const m = tasks.filter(x => (!openOnly || OPEN(x)) && words.every(w => String(x.t || '').toLowerCase().includes(w)));
+  if (!m.length) return { err: 'No open task matches that.' };
+  if (m.length > 1) return { err: 'More than one task matches; say which.', matches: m.slice(0, 6).map(x => ({ id: x.id, title: x.t })) };
+  return { t: m[0] };
+}
+
+async function callTool(env, name, a) {
+  const db = env.DB, td = ymd();
+  if (name === 'jarvis_overview') {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : td;
+    const [tasks, plan, events, qs, queue, dumps, day] = await Promise.all([all(db, 'tasks'), get(db, 'plans', d), all(db, 'events'), all(db, 'questions'), all(db, 'queue'), all(db, 'dumps'), get(db, 'days', d)]);
+    const byId = new Map(tasks.map(t => [t.id, t]));
+    const picks = (plan?.picks || []).map(p => { const t = byId.get(p.id); return t ? { id: t.id, title: t.t, done: t.s === 'done' || plan.marks?.[p.id] === 'done', minutes: p.min || t.est || null, first_step: p.first || null } : null; }).filter(Boolean);
+    const pinned = tasks.filter(t => OPEN(t) && t.day === d && !picks.some(p => p.id === t.id)).map(t => ({ id: t.id, title: t.t }));
+    const soon = tasks.filter(t => OPEN(t) && t.due && t.due >= d && t.due <= addD(d, 3)).sort((x, y) => x.due.localeCompare(y.due)).map(t => ({ id: t.id, title: t.t, due: t.due }));
+    const overdue = tasks.filter(t => OPEN(t) && t.due && t.due < d).length;
+    const cal = events.filter(e => e.date === d).map(e => ({ title: e.t, start: t12(e.s), end: t12(e.e), where: e.where || null })).sort((x, y) => String(x.start).localeCompare(String(y.start)));
+    const dow = new Date(d + 'T12:00:00Z').getUTCDay();
+    return { date: d, now: d === td ? t12(hm()) : null, day_off: !!day?.off || ((dow === 0 || dow === 6) && !day?.workDay), headline: plan?.headline || null, plan: picks, also_pinned_today: pinned, due_next_3_days: soon, overdue_count: overdue, calendar: cal,
+      open_questions: qs.filter(q => !q.ans).length, agent_items_waiting: queue.filter(x => x.status === 'waiting').length,
+      last_messages: dumps.sort((x, y) => String(y.at).localeCompare(String(x.at))).slice(0, 3).map(x => ({ at: x.at, said: x.text, reply: x.reply })), copy: true };
+  }
+  if (name === 'jarvis_search') {
+    const w = String(a.q || '').toLowerCase().split(/\s+/).filter(Boolean); const hit = (s) => w.every(x => String(s || '').toLowerCase().includes(x));
+    const [tasks, projects, notes, events] = await Promise.all([all(db, 'tasks'), all(db, 'projects'), all(db, 'notes'), all(db, 'events')]);
+    return { tasks: tasks.filter(t => (a.include_done || OPEN(t)) && (hit(t.t) || hit(t.n))).slice(0, 15).map(t => ({ id: t.id, title: t.t, status: t.s, due: t.due || null, day: t.day || null })),
+      projects: projects.filter(p => hit(p.name) || hit(p.n)).slice(0, 8).map(p => ({ id: p.id, name: p.name, status: p.status, next: p.next || null })),
+      notes: notes.filter(n => hit(n.text)).slice(0, 5).map(n => ({ id: n.id, text: n.text })), events: events.filter(e => hit(e.t)).slice(0, 8).map(e => ({ title: e.t, date: e.date, start: t12(e.s) })) };
+  }
+  if (name === 'jarvis_add_task') {
+    const title = String(a.title || '').trim().slice(0, 200); if (!title) throw new Error('A title is needed.');
+    const tasks = await all(db, 'tasks'); const dup = tasks.find(t => OPEN(t) && String(t.t).toLowerCase() === title.toLowerCase());
+    if (dup) return { added: false, reason: 'Already on the list', existing: { id: dup.id, title: dup.t, due: dup.due || null } };
+    const id = newId('tv'), due = /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : null;
+    await put(db, 'tasks', id, { t: title, a: a.area || 'other', cat: 'work', s: 'ready', p: 3, est: a.minutes || null, due, hard: false, ai: false, next: '', n: a.notes || '', since: td, src: 'voice', up: nowIso() });
+    return { added: true, id, title, due };
+  }
+  if (name === 'jarvis_update_task') {
+    const tasks = await all(db, 'tasks'); const f = findTask(tasks, a, false); if (f.err) return f;
+    const t = f.t, ch = {};
+    if (a.title) ch.t = String(a.title).slice(0, 200); if (a.due !== undefined) ch.due = /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null;
+    if (a.notes) ch.n = String(a.notes).slice(0, 2000); if (a.minutes) ch.est = a.minutes; if (a.status) ch.s = a.status; if (a.waiting_on) ch.wait = a.waiting_on;
+    if (!Object.keys(ch).length) return { changed: false, reason: 'Nothing to change was given.' };
+    await put(db, 'tasks', t.id, { ...t, ...ch, up: nowIso() }); return { changed: true, id: t.id, title: ch.t || t.t, set: ch };
+  }
+  if (name === 'jarvis_done') {
+    const tasks = await all(db, 'tasks'); const f = findTask(tasks, a, true); if (f.err) return f;
+    await put(db, 'tasks', f.t.id, { ...f.t, s: 'done', doneAt: nowIso(), up: nowIso() }); return { done: true, id: f.t.id, title: f.t.t };
+  }
+  if (name === 'jarvis_note') { const id = newId('dv'); await put(db, 'dumps', id, { text: String(a.text).slice(0, 4000), at: nowIso(), reply: '', src: 'voice' }); return { saved: true, id }; }
+  if (name === 'jarvis_add_event') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')) throw new Error('A date (YYYY-MM-DD) is needed.');
+    const ok = (x) => /^\d\d:\d\d$/.test(x || '') ? x : null; const ev = await all(db, 'events');
+    const clash = ok(a.start) ? ev.filter(e => e.date === a.date && e.s && e.e && ok(a.start) < e.e && (ok(a.end) || ok(a.start)) > e.s).map(e => e.t) : [];
+    const id = newId('ev'); await put(db, 'events', id, { t: String(a.title).slice(0, 200), date: a.date, s: ok(a.start), e: ok(a.end), where: a.where || '', at: nowIso(), src: 'voice', approx: false });
+    return { added: true, id, title: a.title, date: a.date, start: t12(ok(a.start)), clashes_with: clash };
+  }
+  if (name === 'jarvis_questions') {
+    const [qs, tasks] = await Promise.all([all(db, 'questions'), all(db, 'tasks')]); const byId = new Map(tasks.map(t => [t.id, t]));
+    const open = qs.filter(q => !q.ans).sort((x, y) => (y.pr || 0) - (x.pr || 0)).slice(0, Math.min(20, a.limit || 5));
+    return { count: qs.filter(q => !q.ans).length, questions: open.map(q => ({ id: q.id, question: q.q, about: byId.get(q.tid)?.t || null, task_id: q.tid || null })) };
+  }
+  if (name === 'jarvis_answer') {
+    const q = await get(db, 'questions', a.id); if (!q) return { saved: false, reason: 'No question has that id.' };
+    await put(db, 'questions', q.id, { ...q, ans: 'said', said: String(a.answer).slice(0, 500), ansAt: nowIso() }); return { saved: true, id: q.id };
+  }
+  if (name === 'jarvis_agents') {
+    const [queue, projects] = await Promise.all([all(db, 'queue'), all(db, 'projects')]); const nm = new Map(projects.map(p => [p.id, String(p.name || '').replace(/^Agent:\s*/, '')]));
+    const w = queue.filter(x => x.status === 'waiting'); return { waiting: w.length, items: w.map(x => ({ id: x.id, agent: nm.get(x.agent) || x.agent, kind: x.kind, title: x.title, options: x.options || null })) };
+  }
+  throw new Error('Unknown tool: ' + name);
+}
+
+async function rpc(env, m) {
+  const res = (result) => ({ jsonrpc: '2.0', id: m.id, result }), err = (code, message) => ({ jsonrpc: '2.0', id: m.id, error: { code, message } });
+  if (m.method === 'initialize') return res({ protocolVersion: (m.params && m.params.protocolVersion) || PROTOCOL, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'jarvis', version: '0.2.0' }, instructions: INSTRUCTIONS });
+  if (m.method === 'ping') return res({});
+  if (m.method === 'tools/list') return res({ tools: TOOLS });
+  if (m.method === 'tools/call') {
+    const t0 = Date.now();
+    try { const out = await callTool(env, m.params.name, m.params.arguments || {}); return res({ content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: { ...out, ms: Date.now() - t0 } }); }
+    catch (e) { return res({ content: [{ type: 'text', text: String(e.message || e) }], isError: true }); }
+  }
+  if (m.id === undefined) return null;
+  return err(-32601, 'Method not found: ' + m.method);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), parts = url.pathname.split('/').filter(Boolean);
+    const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, DELETE' };
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (parts[0] !== 'mcp' || !env.MCP_TOKEN || parts[1] !== env.MCP_TOKEN) return new Response('Not found', { status: 404 });
+    if (req.method === 'GET') return new Response('Method not allowed', { status: 405, headers: { ...cors, Allow: 'POST' } });
+    if (req.method === 'DELETE') return new Response(null, { status: 204, headers: cors });
+    if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: cors });
+    let body; try { body = await req.json(); } catch { return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400, headers: cors }); }
+    const batch = Array.isArray(body), out = [];
+    for (const m of batch ? body : [body]) { const r = await rpc(env, m); if (r) out.push(r); }
+    if (!out.length) return new Response(null, { status: 202, headers: cors });
+    return Response.json(batch ? out : out[0], { headers: { ...cors, 'Mcp-Session-Id': req.headers.get('Mcp-Session-Id') || crypto.randomUUID() } });
+  },
+};
