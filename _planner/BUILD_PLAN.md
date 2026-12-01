@@ -732,3 +732,7 @@ agent jobs as plain text, connector code he can run himself.
   date, time); a lead lists its helpers' schedules. Voice tool `jarvis_agent_schedule` sets the same field (syncs to HQ).
 - Records: `projects/ag_fee_notes` (helper, stage 2, schedule last Wednesday 6 pm, the Dave rule moved here from the lead);
   Makeup Balance gets `parent` and a schedule (last Wednesday 5 pm).
+### v87 (BUILD 85) — readable makeup report; agent outputs cleared (Dec 1)
+- All agentruns and queue items cleared on his word (nothing was real yet); backup kept outside the repo. Connector copy cleared too.
+- Makeup Balance report: tiles, grouped student rows with coloured hours pills, tap for a Billed / Came / Owed table;
+  change proposals as "Name old → new" cards with Approve change / Keep. Format in agents/README.md.

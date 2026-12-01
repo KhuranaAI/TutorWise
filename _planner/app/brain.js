@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=84;
+const BUILD=85;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2356,6 +2356,39 @@ const hrsS=v=>v==null||v===''?'':(+v>0?'+':'')+(Math.round(+v*2)/2)+' h';
 function agBreak(r){const b=Array.isArray(r.breakdown)?r.breakdown:[];if(!b.length)return'';
   return `<div class="agbk2"><div class="m" style="margin:10px 0 4px"><b>How each balance is worked out</b> · tap a name</div>${b.slice(0,60).map(x=>{const ch=x.stored!=null&&x.total!=null&&+x.stored!==+x.total;
     return `<details class="agbd${ch?' ch':''}"><summary><span class="grow">${esc(x.student||'')}</span><span class="num">${esc(hrsS(x.total))}${x.stored!=null?` <small>(stored ${esc(hrsS(x.stored))})</small>`:''}</span></summary><ul>${(x.lines||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`}).join('')}</div>`}
+/* ---------- v87: makeup balances as a readable report (agentruns.balances) and clear change cards (queue drafts with student/old/new) ---------- */
+const hN=v=>{const n=Math.round(+v*2)/2;return (n%1?n.toFixed(1):String(n))};
+const hSig=v=>v==null||v===''?'–':(+v>0?'+':+v<0?'−':'')+hN(Math.abs(+v))+' h';
+const balCls=v=>+v>0?'own':+v<0?'xtr':'zer';
+const balWord=v=>+v>0?`owed ${hN(v)} h`:+v<0?`did ${hN(-v)} h extra`:'even';
+function balTable(x){const rows=[];
+  for(const m of x.months||[]){const d=(+m.billed||0)-(+m.came||0);rows.push(`<tr><td>${esc(m.m||'')}</td><td class="num">${hN(m.billed||0)} h</td><td class="num">${hN(m.came||0)} h</td><td class="num ${balCls(d)}">${hSig(d)}</td></tr>`)}
+  for(const w of x.weeks||[]){const d=(+w.expected||0)-(+w.came||0);rows.push(`<tr class="${w.open?'open':''}"><td>Week of ${esc(w.wk||'')}${w.open?' <small>(not counted yet)</small>':''}</td><td class="num">${hN(w.expected||0)} h</td><td class="num">${hN(w.came||0)} h</td><td class="num ${w.open?'':balCls(d)}">${w.open?'–':hSig(d)}</td></tr>`)}
+  for(const a of x.manual||[])rows.push(`<tr class="man"><td colspan="3">Your change${a.when?' · '+esc(a.when):''}${a.why?': '+esc(a.why):''}</td><td class="num ${balCls(a.h)}">${hSig(a.h)}</td></tr>`);
+  const tot=x.now!=null?x.now:x.new;
+  return `${rows.length?`<table class="baltab"><thead><tr><th></th><th>Billed</th><th>Came</th><th>Owed</th></tr></thead><tbody>${rows.join('')}</tbody><tfoot><tr><td colspan="3">Balance now</td><td class="num ${balCls(tot)}">${hSig(tot)}</td></tr></tfoot></table>`:''}
+    ${(x.lines||[]).length&&!rows.length?`<ul class="ballines">${x.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
+    ${x.note?`<p class="balnote">${esc(x.note)}</p>`:''}${x.question?`<p class="balq"><b>Needs your answer:</b> ${esc(x.question)}</p>`:''}`}
+function agBalances(r){const b=(r.balances||[]).slice(),own=b.filter(x=>+x.now>0).sort((a,c)=>c.now-a.now),xtr=b.filter(x=>+x.now<0).sort((a,c)=>a.now-c.now),zer=b.filter(x=>!+x.now);
+  const sum=(l)=>hN(Math.abs(l.reduce((a,x)=>a+(+x.now||0),0)));
+  const row=x=>{const ch=x.stored!=null&&+x.stored!==+x.now;return `<details class="balrow"><summary><span class="grow"><b>${esc(x.student)}</b>${ch?`<small>was ${hSig(x.stored)}</small>`:''}${x.question?'<i class="balqd" title="Needs your answer"></i>':''}</span><span class="balpill ${balCls(x.now)}">${hSig(x.now)}</span></summary>${balTable(x)}</details>`};
+  return `<div class="balrep">
+    <div class="baltiles"><div class="own"><b class="num">${own.length}</b><span>owed time</span><small>${sum(own)} h in all</small></div><div class="xtr"><b class="num">${xtr.length}</b><span>did extra</span><small>${sum(xtr)} h in all</small></div><div class="zer"><b class="num">${zer.length}</b><span>even</span><small>nothing owed</small></div></div>
+    ${own.length?`<h4>Owed lessons</h4>${own.map(row).join('')}`:''}${xtr.length?`<h4>Came for extra time</h4>${xtr.map(row).join('')}`:''}
+    ${zer.length?`<h4>Even</h4><p class="balzero">${zer.map(x=>esc(x.student)).join(' · ')}</p>`:''}</div>`}
+{const _oh87=agOutHist;agOutHist=function(p){const runs=agRuns(p.id).filter(r=>r.status!=='running');if(!runs.some(r=>Array.isArray(r.balances)&&r.balances.length))return _oh87(p);
+  const cut=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n).replace(/\s+\S*$/,'')+'…':t};
+  return runs.slice(0,12).map(r=>{const tag=r.status==='failed'?'<span class="agrh bad">Failed</span>':r.saved?'<span class="agrh ok">Saved</span>':'<span class="agrh">Nothing saved</span>';
+    const head=`<div class="card agout"><div class="agoh"><span class="m">${esc(agWhen(r.at))}${r.kind?' · '+esc(r.kind):''}</span>${tag}</div><div class="agot">${esc(r.title||'')}</div>`;
+    if(Array.isArray(r.balances)&&r.balances.length)return head+(r.found?`<p class="m" style="margin:6px 0 0">${esc(cut(r.found,240))}</p>`:'')+agBalances(r)+'</div>';
+    return head+(r.found?`<div class="m" style="white-space:pre-wrap;margin-top:6px">${esc(r.found)}</div>`:'')+((r.changes||[]).length?`<ul class="agch">${r.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'')+agBreak(r)+'</div>'}).join('')}}
+{const _qi87=qItem;qItem=function(x){if(!(x&&x.kind==='draft'&&x.student&&x.old!=null&&x.new!=null)||S.qEdit===x.id)return _qi87(x);const p=S.projects.find(y=>y.id===x.agent);
+  return `<div class="item qi balchg"><div class="m">${esc(p?agName(p):'Agent')} · makeup hours${x.at?' · '+esc(agWhen(x.at)):''}</div>
+    <div class="balchgh"><b>${esc(x.student)}</b><span class="balpill ${balCls(x.old)} was">${hSig(x.old)}</span><span class="balarr" aria-hidden="true">→</span><span class="balpill ${balCls(x.new)}">${hSig(x.new)}</span></div>
+    <p class="balwhy">${esc(x.why||String(x.body||'').split(/(?<=\.)\s/)[0]||'')}</p>
+    ${(x.months||x.weeks||x.manual||x.lines)?`<details class="balrow"><summary><span class="grow">How it’s worked out</span></summary>${balTable(x)}</details>`:x.body?`<details class="balrow"><summary><span class="grow">Details</span></summary><p class="balnote" style="white-space:pre-wrap">${esc(x.body)}</p></details>`:''}
+    ${x.note?`<p class="balnote">${esc(x.note)}</p>`:''}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="sm pri" data-act="qiOk" data-id="${x.id}">Approve change</button><button class="sm ghost" data-act="qiNo" data-id="${x.id}">Keep ${esc(hSig(x.old))}</button></div></div>`}}
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}

@@ -100,3 +100,15 @@ and dry runs, and takes its open questions to him one at a time. They do not cha
 - Each helper's standing rules are its own `instr`, given in its Talk tab; the lead's `instr` applies to the lead only.
 - Optional on a run: `breakdown: [{student, stored, total, lines:["…", …]}]` (hours as numbers). The Output card shows
   one tap-to-open row per student, total with stored beside it, highlighted when they differ (from v85).
+
+## Makeup Balance report format (from v87; preferred over `found` text and `breakdown`)
+**Run → `agentruns/<RUN_ID>.balances`** = one entry per active student:
+`{student, stored: <hours>, now: <hours>, months: [{m: "October", billed: 16, came: 12}], weeks: [{wk: "Nov 30",
+expected: 4, came: 2, open: true}], manual: [{when: "Nov 20", h: -1, why: "make-up given on Saturday"}], note: "",
+question: ""}` — numbers, not strings. Owed = billed − came (positive = owed to the student). `open: true` = week not
+counted yet. Keep `found` to one or two plain sentences (what was counted, what wasn't read).
+→ Output shows tiles (owed / did extra / even), then one row per student with a coloured hours pill, "was …" when it
+changed, a dot when there is a question; tapping opens a Billed / Came / Owed table, your changes, note and question.
+**Proposed change → `queue/<id>`**: `{kind:"draft", student, old, new, why: "one plain sentence", months, weeks,
+manual, note, status:"waiting", ...}` → shown as "Name +4.5 h → +2.5 h", the reason, "How it's worked out", and the
+buttons Approve change / Keep +4.5 h.
