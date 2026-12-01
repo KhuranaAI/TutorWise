@@ -14,6 +14,10 @@ Hi <parent first name, if on file>, <this month's greeting>! Here's <Student>'s 
 
 *<Notice title>:* <the month's notice, key dates in *bold*>
 
+<Subscription and quarterly plans only, in a month with closures or a short week: one line reassuring them the
+ month still has its full 4 weeks of lessons, e.g. "Your subscription still includes a full *4 weeks* of lessons in
+ December; any lesson that falls in the short week will be made up.">
+
 *Makeup lessons owed: <n> hours* (we will book these with you)        (only if positive; always this plural wording)
 
 *<Student> – <Month> Fee Note*
@@ -43,6 +47,8 @@ Extra hours are itemized at the agreed rate. A quarterly plan names the quarter.
 A revision is always the complete message.
 
 ## Rules
+- Standing discounts on record: one quarterly student keeps 10% off, worked as 2 × the 2-a-week quarterly price
+  for 4 hours a week. Show it as "Quarterly subscription (4 hours/week): $<full>" then "Discount (10%): -$<x>".
 - Registration $65 (once, only if unpaid), assessment $35 (only when applicable), supplies $10 a month unless the
   student has an exception. Never add a fee he has not authorized.
 - No family has a sibling discount at present. Sibling discount 5% only where agreed; it applies to tuition, before supply fees; show original, discount, final.
