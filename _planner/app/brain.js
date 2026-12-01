@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=83;
+const BUILD=84;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2344,10 +2344,10 @@ function schSheet(p){const s=p.schedule||{freq:'off'},o=(v,l,cur)=>`<option valu
     <div class="row" style="margin-top:12px;gap:8px"><button class="sm" data-act="scSave" data-id="${p.id}">Save</button><button class="sm ghost" data-act="close">Cancel</button></div>`)}
 async function schSave(id){const p=S.projects.find(x=>x.id===id);if(!p)return;const f=$('scF').value,w=$('scW').value;
   const s=f==='off'?{freq:'off'}:{freq:f,time:$('scT').value||'18:00',...(f==='weekly'||(f==='monthly'&&w!=='dom')?{dow:+$('scD').value}:{}),...(f==='monthly'?(w==='last'?{last:true}:w==='dom'?{dom:Math.max(1,Math.min(28,+$('scM').value||1))}:{nth:+w}):{})};
-  s.text=schText(s);await db.doc('projects/'+id).update({schedule:s,up:stamp()});p.schedule=s;$('sheet').hidden=true;toast(`${agName(p)}: ${s.text}.`,2200);renderNLAgents()}
+  const o=p.schedule||{};if(o.after&&f!=='off'){s.after=o.after;s.gapMin=o.gapMin;s.freshHours=o.freshHours}s.text=schText(s);await db.doc('projects/'+id).update({schedule:s,up:stamp()});p.schedule=s;$('sheet').hidden=true;toast(`${agName(p)}: ${s.text}.`,2200);renderNLAgents()}
 {const _ap84=agPage;agPage=function(p){let h=_ap84(p);const s=p.schedule,lead=S.projects.find(x=>x.id===p.parent);
   const kids=S.projects.filter(x=>x.agent&&x.parent===p.id);
-  const line=kids.length?`Runs its helpers: ${kids.map(k=>esc(agName(k))+' ('+esc(schText(k.schedule))+')').join(', ')}`:`Schedule: ${esc(schText(s))}${s&&s.freq&&s.freq!=='off'?' · next '+esc(schNextTxt(s)):''}${lead?' · run by '+esc(agName(lead)):''}`;
+  const line=kids.length?`Runs its helpers: ${kids.map(k=>esc(agName(k))+' ('+esc(schText(k.schedule))+')').join(', ')}`:`Schedule: ${esc(schText(s))}${s&&s.freq&&s.freq!=='off'?' · next '+esc(schNextTxt(s)):''}${s&&s.after?(()=>{const q=S.projects.find(x=>x.id===s.after);return ` · starts about ${s.gapMin||20} min after ${esc(q?agName(q):'its first helper')} finishes, only if that run succeeded in the last ${s.freshHours||2} h`})():''}${lead?' · run by '+esc(agName(lead)):''}`;
   return h.replace(/<div class="agft"><span>Next run: [^<]*<\/span>/,()=>`<div class="agft"><span>${line}${kids.length?'':` <button class="sm ghost" data-act="scOpen" data-id="${p.id}" style="padding:2px 6px">Change</button>`}</span>`)}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=scOpen],[data-act=scSave]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
   const p=S.projects.find(x=>x.id===b.dataset.id);if(!p)return;try{if(b.dataset.act==='scOpen')schSheet(p);else await schSave(p.id)}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}},true);

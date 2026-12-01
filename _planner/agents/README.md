@@ -94,6 +94,9 @@ and dry runs, and takes its open questions to him one at a time. They do not cha
   last:true | nth:1-4 | dom:1-28, text}`. He sets it on the agent's page (Change) or by voice (`jarvis_agent_schedule`).
 - The lead's scheduled run wakes at the earliest helper time and runs whichever helpers are due (their schedule says
   today and the time has passed, and they haven't run since); Run now runs all of them in order.
+- A helper that depends on another carries `schedule.after: '<agent id>'`, `gapMin` (start that many minutes after it
+  finishes) and `freshHours` (only if its latest run is `done` within that many hours). Set now: Makeup Balance every
+  Thursday 5:30 pm; Fee Notes last Thursday 6 pm, after Makeup Balance (20 min, 2 h).
 - Each helper's standing rules are its own `instr`, given in its Talk tab; the lead's `instr` applies to the lead only.
 - Optional on a run: `breakdown: [{student, stored, total, lines:["…", …]}]` (hours as numbers). The Output card shows
   one tap-to-open row per student, total with stored beside it, highlighted when they differ (from v85).
