@@ -21,6 +21,10 @@ Connectors to attach to a scheduled run: Scheduler, Billing, Google Sheets.
 - Only fully finished weeks count. Never the current week.
 - A week belongs to the month its Wednesday falls in (the scheduler's reporting month).
 - Never change billing. This agent only sets makeup balances.
+- Subscription students' balances are kept on file only: they never go on a bill, and what to do about them (extra
+  lessons, a discount, or a later clear) is the owner's call. Report them like any other balance; never suggest a
+  billing change for them.
+- Never clear makeups; only the owner does that (the clear rule below says how a clear is counted).
 
 ## Carry forward (owner's ruling, 2026-11-28)
 Balances carry forward month to month. A missed lesson stays owed until it is made up: a normal month afterwards does
