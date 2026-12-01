@@ -11,11 +11,15 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { gradeSubmission, applyWrittenScore } from "./grade.js?v=1";
+import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, recommend, workingGrade, MIN_MARKS } from "../skills.js?v=1";
 
 const STUDENT_URL = "https://tutorwise.ca/comprehensions/";
 const app = document.getElementById("app");
 const topMeta = document.getElementById("topbar-meta");
 const tabsEl = document.getElementById("tabs");
+app.classList.add("teacher");
+// Loaded by ../app.js (the one sign-in page): going back to sign-in means reloading it.
+const backToSignIn = (message) => { try { if (message) sessionStorage.setItem("tw-signin-msg", message); } catch { /* ignore */ } location.reload(); };
 
 // ---------- DOM helper (text only, never innerHTML) ------------------------
 function h(tag, attrs = {}, ...kids) {
@@ -65,6 +69,11 @@ const S = {
   answerKeys: new Map(),  // module_id -> key (loaded when marking)
   subs: [],               // submissions, newest first
   grades: new Map(),      // submission_id -> grade result
+  catalog: null,
+  full: new Map(),        // module_id -> full reading, loaded on demand
+  student: null,          // key id of the open student profile
+  assign: null,           // "Add readings" filters for the open profile
+  libGrade: null,
   progress: new Map(),   // progress doc id -> live progress
   liveOpen: null,         // progress doc id expanded on the Live now tab
   tab: "live",
@@ -109,10 +118,30 @@ function renderSignIn(message = "") {
       btn, err)));
 }
 
-onAuthStateChanged(auth, (user) => {
+// Layout preview on this computer only (see ../app.js): made-up students and marks.
+if (window.TW_DEMO) {
+  S.user = { email: "preview (not signed in)" };
+  tabsEl.hidden = false;
+  S.catalog = await loadCatalog();
+  const g5 = S.catalog.modules.filter((m) => m.grade === 5).map((m) => m.id);
+  const g8 = S.catalog.modules.filter((m) => m.grade === 8).map((m) => m.id);
+  S.keys = new Map([
+    ["AAAA", { studentId: "s1", studentName: "Demo Student", username: "demo", modules: g5.slice(0, 14), active: true, mode: "regular" }],
+    ["BBBB", { studentId: "s2", studentName: "Sample Guided", username: "sample", modules: g5.slice(0, 3), active: true, mode: "guided" }],
+    ["CCCC", { studentId: "s3", studentName: "New Learner", username: "newl", modules: g8.slice(0, 5), active: true, mode: "regular" }],
+  ]);
+  const grades = window.TW_DEMO.demoGrades(S.catalog, g5.slice(0, 6), "s1");
+  S.grades = new Map(grades.map((g) => [g.submission_id, g]));
+  S.subs = [...grades.map((g) => ({ submission_id: g.submission_id, module_id: g.module_id, student_id: "s1", student_name: "Demo Student", submitted_at: g.graded_at })),
+    { submission_id: "demo-x", module_id: g5[6], student_id: "s1", student_name: "Demo Student", submitted_at: "2026-11-20T10:00:00Z" }];
+  S.loaded = { keys: true, subs: true, grades: true, modules: false };
+  S.tab = "students";
+  loadModules();
+}
+else onAuthStateChanged(auth, (user) => {
   unsubs.forEach((u) => u()); unsubs = [];
   // A student session (anonymous) on this browser doesn't count.
-  if (!user || user.isAnonymous) { S.user = null; return renderSignIn(); }
+  if (!user || user.isAnonymous) { S.user = null; return window.TW_PORTAL ? backToSignIn() : renderSignIn(); }
   S.user = user;
   startData();
 });
@@ -121,8 +150,10 @@ function denied(e) {
   console.error(e);
   if (e.code === "permission-denied") {
     unsubs.forEach((u) => u()); unsubs = [];
+    const m = `${S.user?.email || "That account"} isn't set up as a teacher. Sign in with your TutorWise account.`;
+    if (window.TW_PORTAL) { try { sessionStorage.setItem("tw-signin-msg", m); } catch { /* ignore */ } signOut(auth); return; }
     signOut(auth);
-    renderSignIn(`${S.user?.email || "That account"} isn't set up as a teacher. Sign in with your TutorWise account.`);
+    renderSignIn(m);
   }
 }
 
@@ -151,10 +182,18 @@ function startData() {
 
 async function loadModules() {
   try {
-    const snap = await getDocs(collection(db, "modules"));
-    S.modules = new Map(snap.docs.map((d) => [d.id, d.data()]));
+    S.catalog = await loadCatalog();
+    S.modules = new Map(S.catalog.modules.map((m) => [m.id, { module_id: m.id, resource_id: m.rid, title: m.title, grade: m.grade, genre: m.genre, text_type: m.type, total_marks: m.marks }]));
     S.loaded.modules = true; render();
-  } catch (e) { denied(e); }
+  } catch (e) { console.error(e); app.replaceChildren(h("p", { class: "error-box" }, "The list of readings couldn't be loaded. Check your connection and reload.")); }
+}
+
+// The full reading (passage and question text), fetched the first time it is needed.
+function fullModule(id) {
+  if (S.full.has(id)) return S.full.get(id);
+  S.full.set(id, null);
+  getDoc(doc(db, "modules", id)).then((d) => { if (d.exists()) { S.full.set(id, d.data()); if (S.tab === "live") render(); } }).catch((e) => console.warn(e));
+  return null;
 }
 
 // ---------- shell ----------------------------------------------------------
@@ -169,13 +208,13 @@ function renderTabs() {
   const toMark = S.subs.filter((s) => statusOf(s).todo).length;
   const current = [...S.keys.values()].filter((k) => !k.replacedBy);
   const tab = (id, label, badge) => h("button", { type: "button", class: "tab", "aria-current": S.tab === id ? "page" : null,
-    onclick: () => { S.tab = id; S.open = null; S.editing = null; render(); } },
+    onclick: () => { S.tab = id; S.open = null; S.editing = null; S.student = null; S.assign = null; render(); } },
     label, badge ? h("span", { class: "badge" }, badge) : null);
   tabsEl.replaceChildren(h("div", { class: "tabs-inner" },
     tab("live", "Live now", activeNow() || null),
     tab("handins", "Hand-ins", toMark || null),
     tab("students", `Students (${current.length})`),
-    tab("readings", `Readings (${S.modules.size})`)));
+    tab("readings", "Readings")));
 }
 
 // `cause` is the data that changed. Live updates only redraw the views that
@@ -199,7 +238,7 @@ function render(cause = null) {
   }
   S.markView = null;
   if (S.tab === "students") {
-    if (cause === "subs" || cause === "grades") return;
+    if (cause && S.student) return; // a profile is open: don't redraw under the tutor's hands
     return renderStudents();
   }
   return renderReadings();
@@ -264,7 +303,7 @@ function liveCard(id, p) {
 }
 
 function liveDetail(p) {
-  const mod = S.modules.get(p.module_id);
+  const mod = p.kind === "guided" ? null : fullModule(p.module_id);
   const findQ = (qid) => mod?.questions?.find((x) => x.question_id === qid);
   const label = (qid) => { const q = findQ(qid); return q ? `${q.number}. ${q.text}` : qid; };
   const shown = (qid, a) => { const o = findQ(qid)?.options?.find((x) => x.key === a); return o ? `${a}. ${o.text}` : a; };
@@ -321,7 +360,7 @@ function renderHandins() {
 async function renderMarking(id) {
   const sub = S.subs.find((s) => s.submission_id === id);
   if (!sub) { S.open = null; return render(); }
-  const mod = S.modules.get(sub.module_id);
+  const mod = null; // the answer key carries the passage
   let key = S.answerKeys.get(sub.module_id);
   if (!key) {
     app.replaceChildren(h("p", { class: "loading" }, "Loading answer key…"));
@@ -386,7 +425,7 @@ async function renderMarking(id) {
     }
 
     // Written answer: score buttons + rubric.
-    const note = h("input", { type: "text", class: "mq-note", placeholder: "Note (optional, for your records)", "aria-label": `Note for question ${q.number}`,
+    const note = h("input", { type: "text", class: "mq-note", placeholder: "Comment (optional; the student sees it with their mark)", "aria-label": `Note for question ${q.number}`,
       value: picks.get(q.question_id)?.note || "",
       oninput: (e) => { const p = picks.get(q.question_id); if (p) p.note = e.target.value; } });
     const scoreBtns = h("div", { class: "scores", role: "radiogroup", "aria-label": `Mark for question ${q.number}` });
@@ -466,9 +505,10 @@ async function renderMarking(id) {
       for (const [qid, p] of picks) result = applyWrittenScore(result, key, qid, p.score, { method: "teacher", reasoning: p.note || null });
       await setDoc(doc(db, "grades", id), {
         ...result, student_name: sub.student_name, student_id: sub.student_id,
+        released: result.status === "complete", // the student sees marks only when marking is finished
         marked_by: S.user.email, marked_at: serverTimestamp(),
       });
-      saveMsg.textContent = result.status === "complete" ? "Saved. Marking complete." : "Saved. Some answers still need a mark.";
+      saveMsg.textContent = result.status === "complete" ? "Saved. The student can now see this mark." : "Saved. Some answers still need a mark.";
     } catch (e) { console.error(e); saveMsg.textContent = "Couldn't save. Check your connection and try again."; }
     saveBtn.disabled = false;
   } }, "Save marks");
@@ -489,193 +529,238 @@ async function renderMarking(id) {
 }
 
 // ---------- students -------------------------------------------------------
-const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
-function newKey() {
-  const r = new Uint32Array(12); crypto.getRandomValues(r);
-  const s = [...r].map((n) => ALPHABET[n % ALPHABET.length]).join("");
-  return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
-}
-async function freshKey() {
-  for (let i = 0; i < 5; i++) {
-    const k = newKey();
-    if (!S.keys.has(k) && !(await getDoc(doc(db, "accessKeys", k))).exists()) return k;
+// One row per student; open one for their profile: skills, recommended next
+// readings, history, and assigning or removing readings.
+
+const currentKeys = () => [...S.keys.entries()].filter(([, k]) => !k.replacedBy);
+
+// Everything we know about one student, worked out from hand-ins and marks.
+function studentData(k) {
+  const subs = S.subs.filter((s) => s.student_id === k.studentId);
+  const latest = new Map(); // module_id -> newest grade
+  for (const s of subs) {
+    const g = S.grades.get(s.submission_id);
+    if (!g) continue;
+    const old = latest.get(s.module_id);
+    if (!old || String(g.graded_at || "") > String(old.graded_at || "")) latest.set(s.module_id, g);
   }
-  throw new Error("couldn't make a unique key");
+  const grades = [...latest.values()];
+  const stats = skillStats(grades, S.catalog);
+  const handed = new Set(subs.map((s) => s.module_id));
+  const toMark = subs.filter((s) => statusOf(s).todo).length;
+  const live = [...S.progress.values()].filter((p) => p.student_id === k.studentId).sort((a, b) => msAgo(a) - msAgo(b))[0];
+  const grade = workingGrade(S.catalog, k.modules || []);
+  return { subs, grades, latest, stats, handed, toMark, live, grade };
 }
 
-function inviteText(name, key) {
-  return `Hi ${name.split(" ")[0]}! Here's your TutorWise reading access key: ${key}\nGo to ${STUDENT_URL} and enter it to start.`;
+function weakest(stats, n = 2) {
+  return [...stats.skills.entries()].filter(([, s]) => s.enough).sort((a, b) => a[1].pct - b[1].pct).slice(0, n);
 }
-
-function sortedModules() {
-  return [...S.modules.values()].sort((a, b) => a.grade - b.grade || a.resource_id.localeCompare(b.resource_id));
+function strongest(stats, n = 2) {
+  return [...stats.skills.entries()].filter(([, s]) => s.enough && s.pct >= 80).sort((a, b) => b[1].pct - a[1].pct).slice(0, n);
 }
-
-function readingPicker(selected, idPrefix) {
-  const mods = sortedModules();
-  if (!mods.length) return h("p", { class: "muted small" }, "No readings uploaded yet. Upload some with the admin tool first.");
-  const byGrade = new Map();
-  for (const m of mods) { if (!byGrade.has(m.grade)) byGrade.set(m.grade, []); byGrade.get(m.grade).push(m); }
-  return h("div", { class: "picker" }, [...byGrade].map(([grade, ms]) => h("fieldset", {},
-    h("legend", {}, `Grade ${grade}`),
-    ms.map((m) => h("label", { class: "pick" },
-      h("input", { type: "checkbox", name: `${idPrefix}-mod`, value: m.module_id, checked: selected.has(m.module_id) }),
-      h("span", {}, m.title, h("span", { class: "muted small" }, ` · ${cap(m.genre || m.text_type)}, ${m.total_marks} marks`)))))));
-}
-const pickedIn = (root, prefix) => [...root.querySelectorAll(`input[name="${prefix}-mod"]:checked`)].map((i) => i.value);
+const skillName = (code) => S.catalog.skills[code]?.name || code;
+const lvPill = (pct, text) => h("span", { class: `pill lv-${levelOf(pct).key}` }, text ?? `${pct}%`);
 
 function renderStudents() {
-  const subsByStudent = new Map();
-  for (const s of S.subs) subsByStudent.set(s.student_id, (subsByStudent.get(s.student_id) || 0) + 1);
-  const current = [...S.keys.entries()].filter(([, k]) => !k.replacedBy)
-    .sort((a, b) => Number(b[1].active) - Number(a[1].active) || a[1].studentName.localeCompare(b[1].studentName));
-
-  // --- add student
-  const nameIn = h("input", { id: "new-name", type: "text", autocomplete: "off", placeholder: "First and last name", maxlength: "80" });
-  const addErr = h("p", { class: "key-error", role: "alert" });
-  const addBtn = h("button", { type: "submit", class: "btn-primary" }, "Create key");
-  const addForm = h("form", { class: "card add-student", novalidate: true, onsubmit: async (e) => {
-      e.preventDefault();
-      const name = nameIn.value.trim().replace(/\s+/g, " ");
-      if (!name) { addErr.textContent = "Enter the student's name."; nameIn.focus(); return; }
-      addBtn.disabled = true; addErr.textContent = "";
-      try {
-        const key = await freshKey();
-        await setDoc(doc(db, "accessKeys", key), {
-          studentId: crypto.randomUUID(), studentName: name, modules: pickedIn(addForm, "new"), active: true,
-          createdAt: serverTimestamp(), createdBy: S.user.email,
-        });
-        S.created = { key, name };
-        render();
-      } catch (err) { console.error(err); addErr.textContent = "Couldn't create the key. Try again."; addBtn.disabled = false; }
-    } },
-    h("h2", {}, "Add a student"),
-    h("label", { for: "new-name" }, "Name"), nameIn,
-    h("p", { class: "label" }, "Readings"),
-    readingPicker(new Set(), "new"),
-    h("div", { class: "row-end" }, addBtn), addErr);
-
-  // --- just created
-  let createdCard = null;
-  if (S.created) {
-    const { key, name } = S.created;
-    const msg = h("span", { class: "save-msg", role: "status" });
-    createdCard = h("section", { class: "card created", "aria-live": "polite" },
-      h("h2", {}, `Key for ${name}`),
-      h("p", { class: "big-key" }, key),
-      h("div", { class: "row" },
-        h("button", { type: "button", class: "btn-primary", onclick: () => copy(inviteText(name, key), msg) }, "Copy message for student"),
-        h("button", { type: "button", class: "btn-secondary", onclick: () => copy(key, msg) }, "Copy key only"),
-        msg,
-        h("button", { type: "button", class: "btn-link", onclick: () => { S.created = null; render(); } }, "Done")),
-      h("pre", { class: "invite" }, inviteText(name, key)));
-  }
-
-  // --- list
-  const rows = current.map(([id, k]) => {
-    const n = subsByStudent.get(k.studentId) || 0;
-    const titles = k.modules.map(moduleTitle);
-    const main = h("tr", { class: k.active ? "" : "off" },
-      h("td", {}, h("strong", {}, k.studentName)),
-      h("td", { class: "nowrap" }, h("code", { class: "key" }, id), " ",
-        h("button", { type: "button", class: "btn-mini", "aria-label": `Copy key for ${k.studentName}`, onclick: (e) => copy(id, e.currentTarget.nextElementSibling) }, "Copy"),
-        h("span", { class: "save-msg small", role: "status" })),
-      h("td", { title: titles.join("\n") }, titles.length ? plural(titles.length, "reading") : h("span", { class: "muted" }, "None")),
-      h("td", {}, n ? plural(n, "hand-in") : h("span", { class: "muted" }, "—")),
-      h("td", {}, h("span", { class: `status ${k.active ? "st-done" : "st-off"}` }, k.active ? "Active" : "Off")),
-      h("td", {}, h("button", { type: "button", class: "btn-mini", "aria-expanded": String(S.editing === id),
-        onclick: () => { S.editing = S.editing === id ? null : id; render(); } }, S.editing === id ? "Close" : "Edit")));
-    return S.editing === id ? [main, h("tr", { class: "edit-row" }, h("td", { colspan: "6" }, editPanel(id, k)))] : main;
-  });
-
+  if (S.student && S.keys.has(S.student)) return renderProfile(S.student);
+  S.student = null;
+  const rows = currentKeys().sort((a, b) => Number(b[1].active) - Number(a[1].active) || a[1].studentName.localeCompare(b[1].studentName));
   app.replaceChildren(h("section", { class: "panel" },
-    h("div", { class: "panel-head" }, h("h1", {}, "Students")),
-    createdCard,
-    h("div", { class: "students-grid" },
-      current.length
-        ? h("div", { class: "table-wrap" }, h("table", { class: "list" },
-            h("thead", {}, h("tr", {}, ["Name", "Access key", "Readings", "Hand-ins", "Status", ""].map((t) => h("th", {}, t)))),
-            h("tbody", {}, rows)))
-        : h("p", { class: "empty" }, "No students yet. Add your first one with the form."),
-      addForm)));
+    h("div", { class: "panel-head" }, h("h1", {}, "Students"),
+      h("p", { class: "muted" }, "Open a student to see their skills, what to give them next, and to add or remove readings.")),
+    rows.length
+      ? h("div", { class: "stu-grid" }, rows.map(([id, k]) => {
+          const d = studentData(k);
+          const done = d.handed.size, total = (k.modules || []).length;
+          const weak = weakest(d.stats, 1)[0];
+          return h("button", { type: "button", class: `stu-card${k.active ? "" : " off"}`, onclick: () => { S.student = id; S.assign = null; render(); } },
+            h("span", { class: "stu-top" },
+              h("span", { class: "avatar", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
+              h("span", { class: "stu-name" }, k.studentName,
+                h("span", { class: "muted small" }, k.username ? `@${k.username}` : "no login yet", d.grade ? ` · Grade ${d.grade}` : "")),
+              k.mode === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null,
+              !k.active ? h("span", { class: "status st-off" }, "Off") : null),
+            h("span", { class: "stu-nums" },
+              h("span", {}, h("strong", {}, `${done}/${total}`), " readings done"),
+              h("span", {}, h("strong", {}, d.stats.overall.pct == null ? "–" : `${d.stats.overall.pct}%`), " average"),
+              d.toMark ? h("span", { class: "status st-new" }, `${d.toMark} to mark`) : null),
+            h("span", { class: "live-bar", "aria-hidden": "true" }, h("span", { style: `width:${total ? Math.round((100 * done) / total) : 0}%` })),
+            h("span", { class: "stu-foot muted small" },
+              weak ? ["Work on: ", h("strong", {}, skillName(weak[0])), ` (${weak[1].pct}%)`] : "Not enough marked work for skills yet",
+              d.live ? ` · last active ${agoText(msAgo(d.live))}` : ""));
+        }))
+      : h("p", { class: "empty" }, "No students yet."),
+    h("p", { class: "muted small" }, "To add a new student, tell Claude their name and readings (you type their password yourself). Adding students from this page comes with the Firebase upgrade.")));
 }
 
-function editPanel(id, k) {
-  const nameIn = h("input", { type: "text", id: `edit-name-${id}`, value: k.studentName, maxlength: "80" });
+async function saveModules(id, modules, msgEl) {
+  try { await updateDoc(doc(db, "accessKeys", id), { modules, updatedAt: serverTimestamp() }); }
+  catch (e) { console.error(e); if (msgEl) msgEl.textContent = "Couldn't save. Check your connection and try again."; }
+}
+
+function renderProfile(id) {
+  const k = S.keys.get(id);
+  const d = studentData(k);
+  const cat = S.catalog;
+  const assigned = (k.modules || []).map((mid) => cat.byId.get(mid) || { id: mid, title: mid, grade: 0, q: [], marks: 0 });
+  const done = d.handed.size;
   const msg = h("span", { class: "save-msg", role: "status" });
-  const panel = h("div", { class: "edit-panel" });
-  const confirmBox = h("div", { class: "confirm-box", hidden: true });
+  S.assign = S.assign || { grade: d.grade || 5, skill: "", text: "", picked: new Set() };
+  const A = S.assign;
 
-  const save = h("button", { type: "button", class: "btn-primary", onclick: async () => {
-    const name = nameIn.value.trim().replace(/\s+/g, " ");
-    if (!name) { msg.textContent = "Name can't be empty."; return; }
-    save.disabled = true; msg.textContent = "Saving…";
-    try {
-      await updateDoc(doc(db, "accessKeys", id), { studentName: name, modules: pickedIn(panel, `e${id}`), updatedAt: serverTimestamp() });
-      S.editing = null; // snapshot re-renders
-    } catch (e) { console.error(e); msg.textContent = "Couldn't save. Try again."; save.disabled = false; }
-  } }, "Save changes");
+  // --- header
+  const head = h("div", { class: "prof-head" },
+    h("span", { class: "avatar big", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
+    h("div", { class: "prof-id" },
+      h("h1", {}, k.studentName),
+      h("p", { class: "muted" }, k.username ? `Signs in as ${k.username}` : "No login yet", d.grade ? ` · working at Grade ${d.grade}` : "",
+        d.live ? ` · last active ${agoText(msAgo(d.live))}` : "")),
+    h("div", { class: "prof-stats" },
+      h("div", { class: "pstat" }, h("strong", {}, `${done}/${assigned.length}`), h("span", {}, "readings done")),
+      h("div", { class: "pstat" }, h("strong", {}, d.stats.overall.pct == null ? "–" : `${d.stats.overall.pct}%`), h("span", {}, "average")),
+      h("div", { class: "pstat" }, h("strong", {}, String(d.toMark)), h("span", {}, "to mark"))));
 
-  const toggle = h("button", { type: "button", class: "btn-secondary", onclick: async () => {
-    try { await updateDoc(doc(db, "accessKeys", id), { active: !k.active, updatedAt: serverTimestamp() }); }
-    catch (e) { console.error(e); msg.textContent = "Couldn't change the key. Try again."; }
-  } }, k.active ? "Turn key off" : "Turn key back on");
+  const controls = h("div", { class: "row" },
+    h("label", { class: "pick" }, h("input", { type: "checkbox", checked: k.mode === "guided", onchange: async (e) => {
+      try { await updateDoc(doc(db, "accessKeys", id), { mode: e.target.checked ? "guided" : "regular", updatedAt: serverTimestamp() }); }
+      catch (err) { console.error(err); msg.textContent = "Couldn't change the mode."; }
+    } }), h("span", {}, "Guided mode (step-by-step page)")),
+    h("label", { class: "pick" }, h("input", { type: "checkbox", checked: !!k.active, onchange: async (e) => {
+      try { await updateDoc(doc(db, "accessKeys", id), { active: e.target.checked, updatedAt: serverTimestamp() }); }
+      catch (err) { console.error(err); msg.textContent = "Couldn't change access."; }
+    } }), h("span", {}, "Can sign in")), msg);
 
-  const replace = h("button", { type: "button", class: "btn-secondary", onclick: () => {
-    confirmBox.replaceChildren(
-      h("p", {}, `Give ${k.studentName} a new key? The old key ${id} stops working right away. Their hand-ins stay.`),
-      h("div", { class: "confirm-actions" },
-        h("button", { type: "button", class: "btn-secondary", onclick: () => { confirmBox.hidden = true; } }, "Cancel"),
-        h("button", { type: "button", class: "btn-primary", onclick: async () => {
-          try {
-            const nk = await freshKey();
-            const b = writeBatch(db);
-            b.set(doc(db, "accessKeys", nk), { studentId: k.studentId, studentName: k.studentName, modules: k.modules, active: true,
-              createdAt: serverTimestamp(), createdBy: S.user.email, replaces: id });
-            b.update(doc(db, "accessKeys", id), { active: false, replacedBy: nk, updatedAt: serverTimestamp() });
-            await b.commit();
-            S.editing = null; S.created = { key: nk, name: k.studentName };
-            render();
-          } catch (e) { console.error(e); msg.textContent = "Couldn't make a new key. Try again."; }
-        } }, "Make new key")));
-    confirmBox.hidden = false;
-  } }, "Replace lost key");
+  // --- strengths / needs work
+  const strong = strongest(d.stats, 3), weak = weakest(d.stats, 3).filter(([, s]) => s.pct < 80);
+  const summary = h("div", { class: "two-col" },
+    h("section", { class: "card tint-ok" }, h("h2", {}, "Strengths"),
+      strong.length ? h("ul", { class: "plain" }, strong.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c))))
+        : h("p", { class: "muted" }, d.stats.readings ? "No skill at 80% or above yet." : "Shows after the first marked reading.")),
+    h("section", { class: "card tint-warn" }, h("h2", {}, "Work on next"),
+      weak.length ? h("ul", { class: "plain" }, weak.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c), h("span", { class: "muted small" }, ` · ${cat.skills[c]?.what || ""}`))))
+        : h("p", { class: "muted" }, d.stats.readings ? "Nothing below 80% with enough evidence." : "Shows after the first marked reading.")));
 
-  panel.append(
-    h("div", { class: "edit-grid" },
-      h("div", {}, h("label", { for: `edit-name-${id}` }, "Name"), nameIn,
-        h("p", { class: "label" }, "Readings"), readingPicker(new Set(k.modules), `e${id}`)),
-      h("div", { class: "edit-side" },
-        h("p", { class: "small muted" }, `Created ${fmtDate(k.createdAt)}${k.createdBy ? ` by ${k.createdBy}` : ""}`),
-        toggle, replace,
-        h("button", { type: "button", class: "btn-secondary", onclick: (e) => copy(inviteText(k.studentName, id), e.currentTarget.nextElementSibling) }, "Copy message for student"),
-        h("span", { class: "save-msg small", role: "status" }))),
-    confirmBox,
-    h("div", { class: "row-end" }, msg, save));
-  return panel;
+  // --- every skill, with the evidence
+  const fams = Object.keys(cat.families);
+  const skillsCard = h("section", { class: "card" },
+    h("h2", {}, "Skills"),
+    h("p", { class: "muted small" }, `Each question is tagged with one skill. A skill's score is marks earned out of marks possible on its questions, across ${plural(d.stats.readings, "marked reading")}. A level shows once ${MIN_MARKS} marks have been attempted.`),
+    d.stats.readings ? h("div", { class: "table-wrap" }, h("table", { class: "list skills-table" },
+      h("thead", {}, h("tr", {}, ["Skill", "Score", "", "Evidence"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, fams.flatMap((fam) => {
+        const codes = Object.keys(cat.skills).filter((c) => familyOf(c) === fam && d.stats.skills.has(c));
+        if (!codes.length) return [];
+        const f = d.stats.families.get(fam);
+        return [h("tr", { class: "fam-row" }, h("td", {}, h("strong", {}, cat.families[fam])), h("td", {}, f.enough ? lvPill(f.pct) : ""), h("td", {}), h("td", { class: "muted small" }, `${f.earned}/${f.possible} marks`)),
+          ...codes.map((c) => {
+            const s = d.stats.skills.get(c);
+            return h("tr", {}, h("td", { title: cat.skills[c].what }, skillName(c), h("span", { class: "muted small" }, ` ${c.replace("ENG-RC-", "")}`)),
+              h("td", {}, s.enough ? `${s.pct}%` : h("span", { class: "muted" }, "–")),
+              h("td", { class: "bar-cell" }, h("span", { class: "bar" }, h("span", { class: s.enough ? `lv-${levelOf(s.pct).key}` : "lv-none", style: `width:${s.enough ? s.pct : 0}%` }))),
+              h("td", { class: "muted small" }, `${s.earned}/${s.possible} marks · ${plural(s.n, "question")}${s.enough ? "" : " · not enough yet"}`));
+          })];
+      })))) : h("p", { class: "muted" }, "No marked readings yet."));
+
+  // --- recommended next
+  const recs = d.grade ? recommend(cat, { grade: d.grade, doneIds: [...d.handed], stats: d.stats, limit: 4 }) : [];
+  const isAssigned = new Set(k.modules || []);
+  const recCard = h("section", { class: "card" },
+    h("h2", {}, "Recommended next"),
+    h("p", { class: "muted small" }, weak.length
+      ? `Grade ${d.grade} readings not done yet, with the most marks on the skills to work on.`
+      : `Grade ${d.grade || "?"} readings not done yet. Recommendations sharpen once some work is marked.`),
+    recs.length ? h("div", { class: "rec-grid" }, recs.map(({ m, why }) => h("div", { class: "rec" },
+      coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("div", { class: "rec-blank" }),
+      h("div", { class: "rec-body" },
+        h("strong", {}, m.title),
+        h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.marks} marks`),
+        why.length ? h("span", { class: "small" }, "Practises: ", why.map(skillName).join(", ")) : null,
+        isAssigned.has(m.id)
+          ? h("span", { class: "status st-done" }, "Already assigned")
+          : h("button", { type: "button", class: "btn-mini", onclick: () => saveModules(id, [...(k.modules || []), m.id], msg) }, "Assign")))))
+      : h("p", { class: "muted" }, d.grade ? "No readings left at this grade." : "Assign a first reading to set the grade."));
+
+  // --- assigned readings + add more
+  const stOf = (mid) => (d.latest.has(mid) && d.latest.get(mid).status === "complete" ? "marked" : d.handed.has(mid) ? "handed" : "todo");
+  const assignedCard = h("section", { class: "card" },
+    h("div", { class: "panel-head" }, h("h2", {}, `Assigned readings (${assigned.length})`),
+      assigned.some((m) => stOf(m.id) === "todo") ? h("button", { type: "button", class: "btn-mini", onclick: () => {
+        if (confirm(`Remove every reading ${k.studentName} has not started? Finished work stays.`)) saveModules(id, (k.modules || []).filter((mid) => stOf(mid) !== "todo"), msg);
+      } }, "Remove all not done") : null),
+    assigned.length ? h("div", { class: "table-wrap tall" }, h("table", { class: "list" },
+      h("thead", {}, h("tr", {}, ["Reading", "Grade", "Status", ""].map((t) => h("th", {}, t)))),
+      h("tbody", {}, assigned.map((m) => {
+        const st = stOf(m.id), g = d.latest.get(m.id);
+        const sub = d.subs.find((s) => s.module_id === m.id);
+        return h("tr", {},
+          h("td", {}, m.title),
+          h("td", {}, m.grade ? String(m.grade) : ""),
+          h("td", {}, st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
+            : st === "handed" ? h("span", { class: "status st-new" }, "To mark") : h("span", { class: "muted" }, "Not done")),
+          h("td", { class: "nowrap" },
+            sub ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "handins"; S.open = sub.submission_id; render(); } }, st === "marked" ? "View" : "Mark") : null,
+            st === "todo" ? h("button", { type: "button", class: "btn-mini", onclick: () => saveModules(id, (k.modules || []).filter((x) => x !== m.id), msg) }, "Remove") : null));
+      })))) : h("p", { class: "muted" }, "Nothing assigned yet."));
+
+  const grades = [...new Set(cat.modules.map((m) => m.grade))].sort((a, b) => a - b);
+  const text = A.text.trim().toLowerCase();
+  const pool = cat.modules.filter((m) => m.grade === A.grade && !isAssigned.has(m.id)
+    && (!A.skill || m.q.some((q) => q[4] === A.skill))
+    && (!text || `${m.title} ${m.topic || ""} ${m.genre || ""}`.toLowerCase().includes(text)));
+  const redo = () => render();
+  const addCard = h("section", { class: "card" },
+    h("h2", {}, "Add readings"),
+    h("div", { class: "row filters" },
+      h("label", {}, "Grade ", h("select", { onchange: (e) => { A.grade = Number(e.target.value); A.picked.clear(); redo(); } },
+        grades.map((g) => h("option", { value: String(g), selected: g === A.grade }, `Grade ${g}`)))),
+      h("label", {}, "Skill ", h("select", { onchange: (e) => { A.skill = e.target.value; redo(); } },
+        h("option", { value: "" }, "Any skill"),
+        Object.keys(cat.skills).map((c) => h("option", { value: c, selected: c === A.skill }, skillName(c))))),
+      h("input", { type: "search", placeholder: "Search title or topic", value: A.text, "aria-label": "Search readings",
+        onchange: (e) => { A.text = e.target.value; redo(); } }),
+      h("button", { type: "button", class: "btn-mini", disabled: !pool.length, onclick: () => saveModules(id, [...(k.modules || []), ...pool.map((m) => m.id)], msg) },
+        `Assign all ${pool.length} shown`)),
+    pool.length ? h("div", { class: "pick-grid" }, pool.map((m) => h("label", { class: "pick-card" },
+      h("input", { type: "checkbox", checked: A.picked.has(m.id), onchange: (e) => { e.target.checked ? A.picked.add(m.id) : A.picked.delete(m.id); addBtn.textContent = `Assign selected (${A.picked.size})`; addBtn.disabled = !A.picked.size; } }),
+      coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("span", { class: "rec-blank" }),
+      h("span", { class: "pick-text" }, h("strong", {}, m.title), h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.marks} marks`)))))
+      : h("p", { class: "muted" }, "No unassigned readings match."));
+  const addBtn = h("button", { type: "button", class: "btn-primary", disabled: !A.picked.size, onclick: () => {
+    const add = [...A.picked]; A.picked.clear();
+    saveModules(id, [...(k.modules || []), ...add], msg);
+  } }, `Assign selected (${A.picked.size})`);
+  addCard.append(h("div", { class: "row-end" }, addBtn));
+
+  app.replaceChildren(h("section", { class: "panel profile" },
+    h("button", { type: "button", class: "btn-link back", onclick: () => { S.student = null; S.assign = null; render(); } }, "← All students"),
+    head, controls, summary, recCard, skillsCard, assignedCard, addCard));
 }
 
 // ---------- readings -------------------------------------------------------
 function renderReadings() {
+  const cat = S.catalog;
   const assigned = new Map();
-  for (const k of S.keys.values()) if (k.active && !k.replacedBy) for (const m of k.modules) assigned.set(m, (assigned.get(m) || 0) + 1);
+  for (const [, k] of currentKeys()) if (k.active) for (const m of k.modules || []) assigned.set(m, (assigned.get(m) || 0) + 1);
   const handed = new Map();
   for (const s of S.subs) handed.set(s.module_id, (handed.get(s.module_id) || 0) + 1);
-  const mods = sortedModules();
+  const grades = [...new Set(cat.modules.map((m) => m.grade))].sort((a, b) => a - b);
+  S.libGrade = S.libGrade ?? grades[0];
+  const mods = cat.modules.filter((m) => m.grade === S.libGrade);
+  const top = (m) => {
+    const c = new Map();
+    for (const q of m.q) c.set(q[4], (c.get(q[4]) || 0) + q[3]);
+    return [...c].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([code]) => skillName(code)).join(", ");
+  };
   app.replaceChildren(h("section", { class: "panel" },
-    h("div", { class: "panel-head" },
-      h("h1", {}, "Readings"),
-      h("button", { type: "button", class: "btn-secondary", onclick: () => { S.loaded.modules = false; loadModules(); } }, "Refresh")),
-    h("p", { class: "muted" }, "Readings are added with the admin tool on your computer: ", h("code", {}, "node tw.mjs upload ENG-RC-G8-021"), ". Then assign them to students on the Students tab."),
-    mods.length
-      ? h("div", { class: "table-wrap" }, h("table", { class: "list" },
-          h("thead", {}, h("tr", {}, ["Reading", "Grade", "Type", "Questions", "Assigned to", "Hand-ins"].map((t) => h("th", {}, t)))),
-          h("tbody", {}, mods.map((m) => h("tr", {},
-            h("td", {}, h("strong", {}, m.title), h("div", { class: "muted small" }, m.module_id)),
-            h("td", {}, String(m.grade)),
-            h("td", {}, cap(m.genre || m.text_type)),
-            h("td", { class: "nowrap" }, `${m.questions.length} · ${m.total_marks} marks`),
-            h("td", {}, assigned.get(m.module_id) ? plural(assigned.get(m.module_id), "student") : h("span", { class: "muted" }, "—")),
-            h("td", {}, handed.get(m.module_id) || h("span", { class: "muted" }, "—")))))))
-      : h("p", { class: "empty" }, "No readings uploaded yet.")));
+    h("div", { class: "panel-head" }, h("h1", {}, `Readings (${cat.modules.length})`),
+      h("div", { class: "chips" }, grades.map((g) => h("button", { type: "button", class: "chip", "aria-pressed": String(g === S.libGrade),
+        onclick: () => { S.libGrade = g; render(); } }, `G${g}`)))),
+    h("div", { class: "lib-grid" }, mods.map((m) => h("div", { class: "lib-card" },
+      coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("div", { class: "rec-blank" }),
+      h("div", { class: "rec-body" },
+        h("strong", {}, m.title),
+        h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.q.length} questions · ${m.marks} marks`),
+        h("span", { class: "small" }, "Main skills: ", top(m)),
+        h("span", { class: "muted small" }, `${assigned.get(m.id) ? plural(assigned.get(m.id), "student") : "Nobody"} assigned · ${plural(handed.get(m.id) || 0, "hand-in")}`)))))));
 }

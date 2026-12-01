@@ -151,3 +151,43 @@ table.list { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .btn-secondary:disabled { opacity: 0.6; cursor: wait; }
 .mq-ai { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--teal-soft); font-size: 0.92rem; }
 .mq-ai .btn-mini { margin-left: 8px; }
+
+/* Students, profiles, library (Dec 2026) */
+.stu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.stu-card { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow, none); }
+.stu-card:hover, .stu-card:focus-visible { border-color: var(--teal); }
+.stu-card.off { opacity: .6; }
+.stu-top { display: flex; align-items: center; gap: 10px; }
+.avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #00357a, #2a9d8f); color: #fff; font-weight: 800; font-family: var(--head-font, inherit); }
+.avatar.big { width: 64px; height: 64px; font-size: 1.6rem; }
+.stu-name { display: flex; flex-direction: column; font-weight: 700; color: var(--heading); flex: 1; min-width: 0; }
+.stu-nums { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: .92rem; }
+.stu-foot { display: block; }
+.prof-head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 20px 22px; border-radius: 16px; color: #fff; background: linear-gradient(120deg, #00357a 0%, #1f6f95 60%, #2a9d8f 100%); }
+.prof-head h1 { color: #fff; margin: 0; } .prof-head .muted { color: rgba(255,255,255,.85); margin: 2px 0 0; }
+.prof-head .avatar { background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.6); }
+.prof-id { flex: 1; min-width: 200px; }
+.prof-stats { display: flex; gap: 10px; }
+.pstat { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 14px; display: grid; justify-items: center; min-width: 84px; }
+.pstat strong { font-size: 1.3rem; font-family: var(--head-font, inherit); } .pstat span { font-size: .78rem; opacity: .9; }
+.profile .card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: grid; gap: 10px; }
+.profile .card h2 { margin: 0; font-size: 1.1rem; color: var(--heading); }
+.profile .card p { margin: 0; }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.tint-ok { border-top: 5px solid var(--ok) !important; } .tint-warn { border-top: 5px solid var(--coral, #e76f51) !important; }
+ul.plain { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.row.filters select, .row.filters input[type="search"] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.skills-table .fam-row td { background: var(--page); }
+.bar-cell { min-width: 140px; } .bar-cell .bar { display: block; }
+.table-wrap.tall { max-height: 420px; overflow: auto; }
+.rec-grid, .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.rec, .lib-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--paper); display: flex; flex-direction: column; }
+.rec img, .lib-card img, .rec-blank { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: linear-gradient(135deg, #00357a, #2a9d8f); }
+.rec-body { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; align-items: flex-start; }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; max-height: 460px; overflow: auto; }
+.pick-card { display: grid; grid-template-columns: auto 72px 1fr; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px 6px 8px; cursor: pointer; }
+.pick-card:hover { border-color: var(--teal); }
+.pick-card img, .pick-card .rec-blank { width: 72px; height: 48px; aspect-ratio: auto; border-radius: 6px; }
+.pick-text { display: flex; flex-direction: column; min-width: 0; }
+.row-end { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }

@@ -120,6 +120,7 @@ export async function renderModule(moduleRef, provided = null) {
   // --- passage
   const paraEls = new Map();
   const passage = h("article", { class: "passage", id: "passage", tabindex: "-1", "aria-label": "Passage" },
+    CFG.cover && h("img", { class: "cover", src: CFG.cover, alt: "", loading: "lazy" }),
     h("h1", { class: "title" }, mod.title),
     mod.genre && h("p", { class: "genre" }, mod.genre),
     mod.passage_paragraphs.map((p) => {
