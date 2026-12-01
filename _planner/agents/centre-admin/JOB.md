@@ -17,8 +17,9 @@ or sent to a parent by the agent. Format and money rules: `FEE_NOTES.md` in this
 3. Coming month: billing `month_overview` and `list_billing_students` (plan, rate, fee, siblings). Fee spreadsheet tab for
    the coming month. Every row's total must equal the ledger (`get_statement`); a mismatch is a question, not a guess.
 4. Per student, from the scheduler: `get_timetable` for the coming month's first week (the schedule lines),
-   `get_makeups` (hours owed; positive only is shown to parents). Lesson count = billed hours ÷ lesson length from the
-   timetable. If the timetable's weekly hours differ from the billed weekly hours, ask; do not save that note.
+   `get_makeups` (hours owed; positive only is shown to parents). Billed hours come from the fee spreadsheet's weekly
+   lessons column (× weeks in the period), never from the timetable. If the timetable differs, bill from the sheet
+   and mention the difference in the run summary; do not hold the note for it.
 5. Discounts: the billing connector has no discount field. Use only discounts he has given (in `instr`, a ruling, or the
    sheet's discount column). Show original, discount, final. No standing discount is ever invented.
 6. The month's notice (holidays, long weekends, closures): from `nextAsk`/`instr` or his chat. If none is given by the
