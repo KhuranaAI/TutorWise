@@ -1,0 +1,2 @@
+ALTER TABLE changes ADD COLUMN origin TEXT;
+ALTER TABLE changes ADD COLUMN op TEXT;

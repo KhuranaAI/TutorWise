@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=80;
+const BUILD=81;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2282,6 +2282,43 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=nightO
 function sunCard(){if(dowOf(today())!==0||nowHM()<'17:00'||!S.loaded)return'';
   return `<button class="lnk" data-act="weekReview"><span class="grow">Sunday catch-up<small>Optional: the week that was, and what’s coming. Start it when you like.</small></span></button>`}
 function nightCard(){if(!S.nightWaiting||!isQuiet())return'';return `<button class="lnk" data-act="nightOpen"><span class="grow">Tomorrow is planned<small>Quiet hours: open it when you want to look.</small></span></button>`}
+/* ---------- v83: sync with the Jarvis connector (voice) while the app is open: pull voice changes, push the app's records ---------- */
+const JV='Jarvis';
+const SY={busy:false,at:0,err:'',pulled:0,pushed:0,next:0};
+const syLS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const syHash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)+s.length.toString(36)};
+async function jvCall(tool,input){const r=await mcp.callTool(JV,tool,input,{cache:false});let j=r?.payload??r?.structuredContent;if(!j){const tx=(r?.content||[]).find(c=>c.type==='text')?.text;try{j=JSON.parse(tx||'{}')}catch(e){j={error:tx}}}if(r?.isError||j?.error)throw new Error(plainErr(j?.error||'refused'));return j}
+function syDocs(){const out=[],strip=o=>{const{id,...d}=o||{};return d},add=(col,id,d)=>{if(id&&d&&typeof d==='object')out.push({col,id:String(id),data:d})};
+  for(const [id,t] of S.tasks)add('tasks',id,strip(t));
+  for(const p of S.projects||[])add('projects',p.id,strip(p));
+  for(const e of S.events||[])add('events',e.id,strip(e));
+  for(const q of S.qs||[])add('questions',q.id,strip(q));
+  for(const x of S.queue||[])add('queue',x.id,strip(x));
+  for(const n of S.notes||[])add('notes',n.id,strip(n));
+  for(const d of (S.dumps||[]).slice(0,60))add('dumps',d.id,strip(d));
+  if(S.days)for(const [d,v] of S.days)add('days',d,strip(v));
+  if(S.plan)add('plans',today(),strip(S.plan));
+  return out}
+async function syApply(c){const d=c.data,k=c.op?.kind||'set';
+  if(c.col==='tasks'&&k==='done'){const t=S.tasks.get(c.id);if(t&&t.s!=='done'){if(typeof finishTask==='function')await finishTask(c.id,'by voice');else await db.doc('tasks/'+c.id).update({s:'done',doneAt:stamp()})}return}
+  if(c.col==='tasks'&&k==='update'){if(S.tasks.has(c.id)&&c.op.set)await db.doc('tasks/'+c.id).update({...c.op.set,up:stamp()});return}
+  if(c.col==='tasks'&&k==='add'){if(!S.tasks.has(c.id)&&d){S.tasks.set(c.id,{id:c.id,...d});await db.doc('tasks/'+c.id).set(d)}return}
+  if(c.col==='questions'&&k==='answer'){await db.doc('questions/'+c.id).update({ans:'said',said:c.op.said||d?.said||'',ansAt:stamp()}).catch(()=>{});return}
+  if(d)await db.doc(c.col+'/'+c.id).set(d)}
+async function jvSync(force){if(SY.busy||!mcp||!db||!S.loaded||S.settings.jarvisSync===false)return;if(!force&&(document.visibilityState!=='visible'||Date.now()<SY.next))return;
+  SY.busy=true;try{let seq=+syLS('jv.sync.seq')||0,n=0;
+    for(let i=0;i<5;i++){const r=await jvCall('sync_changes',{since:seq});for(const c of r.changes||[]){try{await syApply(c);n++}catch(e){console.warn('sync apply',e)}}seq=r.seq||seq;syLS('jv.sync.seq',String(seq));if(!r.more)break}
+    if(n){SY.pulled+=n;try{FM.clear();renderAll()}catch(e){}toast(`${n} change${n>1?'s':''} from voice added to Jarvis.`,2600)}
+    let H={};try{H=JSON.parse(syLS('jv.sync.h')||'{}')}catch(e){}
+    const docs=syDocs(),todo=[],nh={};for(const x of docs){const h=syHash(JSON.stringify(x.data)),k=x.col+'/'+x.id;nh[k]=h;if(H[k]!==h)todo.push(x)}
+    for(let i=0;i<todo.length;i+=150){const part=todo.slice(i,i+150);await jvCall('sync_put',{since:seq,docs:part});for(const x of part)H[x.col+'/'+x.id]=nh[x.col+'/'+x.id];syLS('jv.sync.h',JSON.stringify(H))}
+    SY.pushed+=todo.length;SY.at=Date.now();SY.err='';SY.next=Date.now()+85000}
+  catch(e){SY.err=e?.code==='not_granted'?'Allow the Jarvis connector for this page (it asks once).':e?.code==='server_not_connected'?'The Jarvis connector isn’t added in Claude settings.':String(e?.message||e?.code||e).slice(0,140);SY.next=Date.now()+(e?.code==='not_granted'?6e5:12e4)}
+  finally{SY.busy=false;const x=$('syLine');if(x)x.outerHTML=syLine()}}
+function syLine(){const a=SY.at?Math.round((Date.now()-SY.at)/6e4):null;return `<div id="syLine" class="m" style="margin:8px 0 2px">Voice sync (Jarvis connector): ${SY.err?esc(SY.err):a===null?'not yet':a<1?'synced just now':'synced '+a+' min ago'} <button class="sm ghost" data-act="sySync">Sync now</button></div>`}
+{const _ss83=settingsSheet;settingsSheet=function(){_ss83.apply(this,arguments);try{const lb=$('lookBox');if(lb&&!$('syLine'))lb.insertAdjacentHTML('afterend',syLine())}catch(e){}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=sySync]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();jvSync(true)},true);
+setInterval(()=>jvSync(false),20000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>jvSync(true),1500)});setTimeout(()=>jvSync(true),8000);
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}

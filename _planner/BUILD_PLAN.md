@@ -716,3 +716,13 @@ agent jobs as plain text, connector code he can run himself.
   ages, overdue items come up in the next voice session.
 - Batching: like tasks (parent messages, orders, calls, errands) grouped into one block on the plan, e.g. "5 parent
   messages, 15 min", each message pre-drafted, with a send list.
+### v83 (BUILD 81) — voice sync (connector step 3, light version)
+- Connector `jarvis` (Worker + D1) holds a working copy of tasks, projects, events, questions, queue, notes, recent
+  messages, days and today's plan. Every voice write logs a change {origin:'voice', op:{kind: add|done|update|note|event|
+  answer}}. Tools for the app only: `sync_changes {since}` and `sync_put {since, docs}` (skips docs changed by voice after
+  `since`, so voice wins a race).
+- HQ page (capability Jarvis [sync_changes, sync_put]): every ~90 s while visible, and on opening: pull voice changes and
+  apply them through the app's own actions (add, finishTask, update, answer), then push records whose content changed
+  (hashes in localStorage). Settings shows "Voice sync: synced n min ago" with Sync now. HQ's own database stays the
+  primary store; voice changes wait in the connector while no HQ is open.
+- Fixed: day documents need a `date` field (the app loads days by date); the Dec 5 / holiday write-offs now carry it.
