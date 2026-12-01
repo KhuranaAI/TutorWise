@@ -95,3 +95,5 @@ and dry runs, and takes its open questions to him one at a time. They do not cha
 - The lead's scheduled run wakes at the earliest helper time and runs whichever helpers are due (their schedule says
   today and the time has passed, and they haven't run since); Run now runs all of them in order.
 - Each helper's standing rules are its own `instr`, given in its Talk tab; the lead's `instr` applies to the lead only.
+- Optional on a run: `breakdown: [{student, stored, total, lines:["…", …]}]` (hours as numbers). The Output card shows
+  one tap-to-open row per student, total with stored beside it, highlighted when they differ (from v85).

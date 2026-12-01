@@ -13,7 +13,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=82;
+const BUILD=83;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2248,7 +2248,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=nlWait
 function agOutHist(p){const runs=agRuns(p.id).filter(r=>r.status!=='running');if(!runs.length)return'<div class="card"><div class="m">No output yet. Press Run now, or it will show here after its next run.</div></div>';
   return runs.slice(0,12).map(r=>`<div class="card agout"><div class="agoh"><span class="m">${esc(agWhen(r.at))}${r.kind?' · '+esc(r.kind):''}</span>${r.status==='failed'?'<span class="agrh bad">Failed</span>':r.saved?'<span class="agrh ok">Saved</span>':'<span class="agrh">Rehearsal · nothing saved</span>'}</div>
     <div class="agot">${esc(r.title||'')}</div>${r.found?`<div class="m" style="white-space:pre-wrap;margin-top:6px">${esc(r.found)}</div>`:''}
-    ${(r.changes||[]).length?`<div class="m" style="margin-top:8px"><b>${r.saved?'Changed':'Would change'}:</b></div><ul class="agch">${r.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}</div>`).join('')}
+    ${(r.changes||[]).length?`<div class="m" style="margin-top:8px"><b>${r.saved?'Changed':'Would change'}:</b></div><ul class="agch">${r.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}${agBreak(r)}</div>`).join('')}
 function agRecent(p){const cut=Date.now()-2*864e5,l=S.queue.filter(x=>x.agent===p.id&&['approved','saved','failed'].includes(x.status)&&Date.parse(x.savedAt||x.failedAt||x.approvedAt||x.doneAt||x.at||0)>cut).sort((a,b)=>String(b.approvedAt||b.doneAt||'').localeCompare(String(a.approvedAt||a.doneAt||''))).slice(0,10);if(!l.length)return'';
   return `<div class="agwh"><h3>Recently approved</h3><small>${l.length}</small></div><div class="card">${l.map(x=>{const st=x.status==='saved'?['ok','Saved'+(x.savedAt?' '+agWhen(x.savedAt):'')]:x.status==='failed'?['bad','Not saved: '+(x.error||'see the run')]:['run',agRunning(p.id)?'Saving now…':'Approved · saves on the next run'];
     return `<div class="item agrl"><span class="agrd ${st[0]}" aria-hidden="true"></span><div class="grow"><div class="t" style="font-size:14.5px">${esc(x.title||'')}</div><div class="m">${esc(st[1])}</div></div></div>`}).join('')}</div>`}
@@ -2351,6 +2351,11 @@ async function schSave(id){const p=S.projects.find(x=>x.id===id);if(!p)return;co
   return h.replace(/<div class="agft"><span>Next run: [^<]*<\/span>/,()=>`<div class="agft"><span>${line}${kids.length?'':` <button class="sm ghost" data-act="scOpen" data-id="${p.id}" style="padding:2px 6px">Change</button>`}</span>`)}}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=scOpen],[data-act=scSave]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
   const p=S.projects.find(x=>x.id===b.dataset.id);if(!p)return;try{if(b.dataset.act==='scOpen')schSheet(p);else await schSave(p.id)}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}},true);
+/* v85: per-student breakdown on a run card: agentruns.breakdown = [{student, stored, total, lines:[...]}] */
+const hrsS=v=>v==null||v===''?'':(+v>0?'+':'')+(Math.round(+v*2)/2)+' h';
+function agBreak(r){const b=Array.isArray(r.breakdown)?r.breakdown:[];if(!b.length)return'';
+  return `<div class="agbk2"><div class="m" style="margin:10px 0 4px"><b>How each balance is worked out</b> · tap a name</div>${b.slice(0,60).map(x=>{const ch=x.stored!=null&&x.total!=null&&+x.stored!==+x.total;
+    return `<details class="agbd${ch?' ch':''}"><summary><span class="grow">${esc(x.student||'')}</span><span class="num">${esc(hrsS(x.total))}${x.stored!=null?` <small>(stored ${esc(hrsS(x.stored))})</small>`:''}</span></summary><ul>${(x.lines||[]).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></details>`}).join('')}</div>`}
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}
