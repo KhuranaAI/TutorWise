@@ -66,7 +66,9 @@ A revision is always the complete message.
   balances, each child's total, grand total = sum. Use the tool's ledger check.
 
 Spelling: "center", not "centre", in anything parents read. Times in 12-hour format with PM/AM.
-A student with no fixed slot: "Flexible, <n> hours per week".
+A student with no fixed slot: "Flexible, <n> hours per week". A student he has marked as having no weekly schedule
+(a standing instruction in Jarvis `instr`, e.g. "<student> has no weekly schedule"): leave the schedule section off.
+He adds or removes these himself from the agent's Talk tab; always read `instr` before drafting.
 
 ## Rebilling a month for hours attended
 When he decides a student pays only for hours attended (illness, family trouble, too many missed to make up), the
