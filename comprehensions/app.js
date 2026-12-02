@@ -19,8 +19,10 @@ import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserLo
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { renderModule, h, showError } from "./player.js?v=3"; // bump with index.html
-import { loadCatalog, coverUrl, skillStats, levelOf, familyOf } from "./skills.js?v=1";
+import { renderModule, h, showError } from "./player.js?v=4"; // bump with index.html
+import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS } from "./skills.js?v=2";
+import { mergeDrafts, hasAnswers } from "./drafts.js?v=1";
+import { SKILL_MODULES } from "./modules/list.js?v=1";
 
 const CFG = window.TUTORWISE_CONFIG;
 const app = document.getElementById("app");
@@ -118,7 +120,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=3");
+  await import("./teacher/teacher.js?v=5");
 }
 
 async function openStudent() {
@@ -130,7 +132,9 @@ async function openStudent() {
   const data = k.data();
   if (data.mode === "guided") { location.replace("./guided/"); return; }
   const catalog = await loadCatalog();
-  student = { key, studentId: data.studentId, name: data.studentName, ids: data.modules || [], catalog, grades: new Map(), handed: new Set() };
+  student = { key, studentId: data.studentId, name: data.studentName, ids: data.modules || [], catalog, grades: new Map(), handed: new Set(),
+    skillModules: data.skillModules || [], work: new Map() };
+  if (location.hash === "#modules") V.tab = "modules"; // coming back from a module
   document.body.classList.remove("signed-out");
   await refreshMarks();
   render();
@@ -138,19 +142,43 @@ async function openStudent() {
 
 // Marks the tutor has finished, and what has been handed in (from any device).
 async function refreshMarks() {
+  if (DEMO) return; // the preview has no database
   const mine = where("student_id", "==", student.studentId);
-  const [g, s] = await Promise.all([
+  const [g, s, c, w] = await Promise.all([
+    // work in the skill modules ("My modules")
+    getDocs(query(collection(db, "moduleWork"), where("uid", "==", auth.currentUser.uid))).catch((e) => { console.warn("module work", e.code || e); return null; }),
     getDocs(query(collection(db, "grades"), mine, where("released", "==", true))).catch((e) => { console.warn("marks", e.code || e); return null; }),
     getDocs(query(collection(db, "submissions"), mine)).catch((e) => { console.warn("hand-ins", e.code || e); return null; }),
+    // unfinished work saved from any computer or browser profile
+    getDocs(query(collection(db, "progress"), where("uid", "==", auth.currentUser.uid))).catch((e) => { console.warn("unfinished work", e.code || e); return null; }),
   ]);
+  student.work = new Map();
+  if (w) for (const d of w.docs) { const x = d.data(); student.work.set(x.module, x); }
+  student.cloud = new Map();
+  if (c) for (const d of c.docs) { const x = d.data(); if (x.kind === "regular" && x.module_id) student.cloud.set(x.module_id, x); }
   student.grades = new Map();
+  const sentBack = new Map(); // hand-in id -> the tutor's "work on this again" record
   if (g) for (const d of g.docs) {
     const x = d.data(), old = student.grades.get(x.module_id);
+    if (x.status === "returned") { sentBack.set(x.submission_id, x); continue; }
     if (!old || String(x.graded_at || "") > String(old.graded_at || "")) student.grades.set(x.module_id, x);
   }
   student.handed = new Set(handedLocal());
   student.subs = new Map();
   if (s) for (const d of s.docs) { const x = d.data(); student.handed.add(x.module_id); student.subs.set(x.submission_id, x); }
+  // Sent back by the tutor: when the newest hand-in for a reading was returned,
+  // the reading is "to do" again, with those answers to start from.
+  const newest = new Map();
+  for (const x of student.subs.values()) { const o = newest.get(x.module_id); if (!o || String(x.submitted_at || "") > String(o.submitted_at || "")) newest.set(x.module_id, x); }
+  student.returned = new Map();
+  for (const [mid, sub] of newest) {
+    const r = sentBack.get(sub.submission_id);
+    if (!r) continue;
+    student.returned.set(mid, { note: (r.returned && r.returned.note) || "", at: (r.returned && r.returned.at) || r.graded_at, sub });
+    student.handed.delete(mid); student.grades.delete(mid);
+  }
+  // Levels follow the order the work was done in, not the order it was marked in.
+  for (const x of student.grades.values()) x.when = student.subs.get(x.submission_id)?.submitted_at || x.graded_at;
 }
 
 async function leave() {
@@ -164,9 +192,34 @@ function handedLocal() {
 }
 
 // ---------- shell ----------------------------------------------------------
-const statusOf = (id) => (student.grades.has(id) ? "marked" : student.handed.has(id) ? "handed" : hasDraft(id) ? "started" : "todo");
+const isReturned = (id) => !!student.returned && student.returned.has(id);
+const statusOf = (id) => (isReturned(id) ? "returned" : student.grades.has(id) ? "marked" : student.handed.has(id) ? "handed" : hasDraft(id) ? "started" : "todo");
+// Unfinished work lives in two places: this browser (a draft) and the cloud
+// (sent every few seconds while the student works). See drafts.js.
+// The time a draft last changed is kept beside it, in its own entry, because
+// the reading page rewrites the draft itself and would drop the time.
+const draftKey = (id) => `tw-draft:${id}:${student.studentId}`;
+const timeKey = (id) => `tw-draft-time:${id}:${student.studentId}`;
+function readDraft(id) {
+  try {
+    const d = JSON.parse(local.get(draftKey(id))) || null;
+    if (d) d.saved_at = local.get(timeKey(id)) || undefined;
+    return d;
+  } catch { return null; }
+}
+const cloudDraft = (id) => {
+  const x = student.cloud && student.cloud.get(id);
+  return x ? { answers: x.answers, done: x.done, started_at: x.started_at, updatedMs: x.updated_at && x.updated_at.toMillis ? x.updated_at.toMillis() : 0 } : null;
+};
 function hasDraft(id) {
-  try { const d = JSON.parse(local.get(`tw-draft:${id}:${student.studentId}`)); return !!d && Object.values(d.answers || {}).some((a) => String(a ?? "").trim()); } catch { return false; }
+  const d = readDraft(id), c = cloudDraft(id);
+  return (!!d && hasAnswers(d.answers)) || (!!c && !c.done && hasAnswers(c.answers));
+}
+// Before a reading opens: bring in anything the cloud has that this browser does not.
+function restoreDraft(id) {
+  const merged = mergeDrafts(readDraft(id), cloudDraft(id));
+  if (merged) { local.set(draftKey(id), JSON.stringify({ name: student.name, ...merged })); local.set(timeKey(id), merged.saved_at); }
+  return !!merged;
 }
 const myModules = () => student.ids.map((id) => student.catalog.byId.get(id)).filter(Boolean);
 
@@ -179,9 +232,10 @@ function render() {
     onclick: () => { V.tab = id; V.open = null; render(); } }, label, badge ? h("span", { class: "badge" }, badge) : null);
   tabsEl.hidden = false;
   tabsEl.replaceChildren(h("div", { class: "tabs-inner" },
-    tab("readings", "My readings"), tab("marks", "My marks", marked || null), tab("skills", "My skills")));
+    tab("readings", "My readings"), tab("marks", "My marks", marked || null), tab("skills", "My skills"), tab("modules", "My modules")));
   if (V.tab === "marks") return V.open ? renderReview(V.open) : renderMarks();
   if (V.tab === "skills") return renderSkills();
+  if (V.tab === "modules") return renderModules();
   renderReadings();
   window.scrollTo(0, 0);
 }
@@ -203,8 +257,10 @@ function cover(m, cls = "cover-img") {
 function renderReadings() {
   const mods = myModules();
   const by = { todo: [], handed: [], marked: [] };
-  for (const m of mods) { const st = statusOf(m.id); by[st === "started" ? "todo" : st].push(m); }
-  by.todo.sort((a, b) => Number(hasDraft(b.id)) - Number(hasDraft(a.id)));
+  for (const m of mods) { const st = statusOf(m.id); by[st === "started" || st === "returned" ? "todo" : st].push(m); }
+  // First what the tutor sent back, then what is already started.
+  const rank = (m) => (isReturned(m.id) ? 2 : hasDraft(m.id) ? 1 : 0);
+  by.todo.sort((a, b) => rank(b) - rank(a));
   const stats = skillStats([...student.grades.values()], student.catalog);
   const next = by.todo[0];
   const chip = (id, label) => h("button", { type: "button", class: "chip", "aria-pressed": String(V.filter === id),
@@ -226,8 +282,9 @@ function renderReadings() {
     next && V.filter === "todo" ? h("button", { type: "button", class: "next-up", onclick: () => openModule(next) },
       cover(next, "next-img"),
       h("span", { class: "next-text" },
-        h("span", { class: "eyebrow" }, hasDraft(next.id) ? "Keep going" : "Up next"),
+        h("span", { class: "eyebrow" }, isReturned(next.id) ? "Your tutor sent this back: try again" : hasDraft(next.id) ? "Keep going" : "Up next"),
         h("span", { class: "next-title" }, next.title),
+        isReturned(next.id) && student.returned.get(next.id).note ? h("span", { class: "back-line" }, `"${student.returned.get(next.id).note}"`) : null,
         h("span", { class: "muted" }, `Grade ${next.grade} · ${cap(next.genre || next.type)} · ${next.q.length} questions · ${next.marks} marks`),
         h("span", { class: "btn-primary as-btn" }, hasDraft(next.id) ? "Continue" : "Start reading"))) : null,
     h("div", { class: "chips" }, chip("todo", "To do"), chip("handed", "Handed in"), chip("marked", "Marked")),
@@ -241,6 +298,7 @@ function readingCard(m) {
   const g = student.grades.get(m.id);
   const pill = st === "marked" ? h("span", { class: "pill pill-ok" }, `${g.marks_awarded}/${g.total_marks}`)
     : st === "handed" ? h("span", { class: "pill pill-wait" }, "Handed in")
+    : st === "returned" ? h("span", { class: "pill pill-wait" }, "Try again")
     : st === "started" ? h("span", { class: "pill pill-go" }, "Started") : null;
   const go = () => {
     if (st === "marked") { V.tab = "marks"; V.open = g.submission_id; return render(); }
@@ -325,21 +383,23 @@ function renderSkills() {
   const stats = skillStats([...student.grades.values()], student.catalog);
   const cat = student.catalog;
   const fams = Object.keys(cat.families);
-  const rows = (fam) => Object.keys(cat.skills).filter((c) => familyOf(c) === fam).map((code) => {
-    const s = stats.skills.get(code);
-    if (!s) return null;
+  // One line per skill: a bar, the level, and "Improving" when recent marks are up.
+  const row = (name, s) => {
     const lv = s.enough ? levelOf(s.pct) : null;
     return h("li", { class: "skill-row" },
-      h("span", { class: "skill-name" }, cat.skills[code].name),
+      h("span", { class: "skill-name" }, name),
       h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: lv ? `lv-${lv.key}` : "lv-none", style: `width:${s.enough ? s.pct : 0}%` })),
-      h("span", { class: "skill-val" }, s.enough ? `${s.pct}% · ${lv.label}` : "Not enough yet"));
-  }).filter(Boolean);
+      h("span", { class: "skill-val" }, s.enough ? `${s.pct}% · ${lv.label}` : "Not enough yet",
+        s.enough && s.trend === "up" ? h("span", { class: "up-tag" }, "Improving") : null));
+  };
+  const rows = (fam) => Object.keys(cat.skills).filter((c) => familyOf(c) === fam && stats.skills.has(c)).map((c) => row(cat.skills[c].name, stats.skills.get(c)));
+  const habits = ["idea", "evidence", "own"].filter((k) => stats.habits.has(k));
 
   app.replaceChildren(h("section", { class: "home" },
     h("h1", {}, "My skills"),
-    h("p", { class: "muted" }, "Each question practises one reading skill. This shows how you are doing on each skill across all your marked readings."),
+    h("p", { class: "muted" }, "Every question practises a reading skill. Your level comes from your most recent marks on that skill, so it moves as you improve."),
     stats.readings
-      ? fams.map((fam) => {
+      ? [...fams.map((fam) => {   // one flat list: player.js's h() flattens one level only
           const list = rows(fam);
           if (!list.length) return null;
           const f = stats.families.get(fam);
@@ -347,8 +407,37 @@ function renderSkills() {
             h("div", { class: "skill-head" }, h("h2", {}, cat.families[fam]),
               f && f.enough ? h("span", { class: `pill lv-${levelOf(f.pct).key}` }, `${f.pct}%`) : null),
             h("ul", { class: "skill-list" }, list));
-        })
+        }),
+        habits.length ? h("section", { class: "skill-card" },
+          h("div", { class: "skill-head" }, h("h2", {}, "How you answer")),
+          h("ul", { class: "skill-list" }, habits.map((k) => row(HABITS[k].name, stats.habits.get(k))))) : null]
       : h("p", { class: "empty" }, "Your skills show here after your first reading is marked.")));
+  window.scrollTo(0, 0);
+}
+
+// ---------- my modules ------------------------------------------------------
+// Skill modules the tutor has given this student. Each opens in its own page
+// (modules/?m=...), which saves the work to the student's account.
+function renderModules() {
+  document.title = "My modules | TutorWise";
+  const mine = SKILL_MODULES.filter((m) => (student.skillModules || []).includes(m.id));
+  app.replaceChildren(h("section", { class: "home" },
+    h("h1", {}, "My modules"),
+    h("p", { class: "muted" }, "Lessons that teach one skill step by step. Your work is saved to your account, so you can carry on from any computer."),
+    mine.length
+      ? h("ul", { class: "module-list" }, mine.map((m) => {
+          const w = student.work && student.work.get(m.id);
+          const pct = w ? Number(w.progress) || 0 : 0;
+          return h("li", {}, h("a", { class: "module-card", href: `modules/?m=${m.id}${DEMO ? "&demo=1" : ""}` },
+            h("span", { class: "module-main" },
+              h("span", { class: "eyebrow" }, m.level),
+              h("span", { class: "rcard-title" }, m.title),
+              h("span", { class: "rcard-meta" }, m.blurb),
+              h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "lv-strong", style: `width:${pct}%` })),
+              h("span", { class: "rcard-meta" }, w ? `${pct}% done${w.label ? ` · ${w.label}` : ""}` : "Not started")),
+            h("span", { class: "btn-primary as-btn" }, w ? "Keep going" : "Start")));
+        }))
+      : h("p", { class: "empty" }, "No modules yet. When your tutor gives you one, it shows here.")));
   window.scrollTo(0, 0);
 }
 
@@ -357,10 +446,26 @@ async function openModule(m) {
   app.replaceChildren(h("p", { class: "loading" }, "Opening…"));
   let mod;
   try {
-    const d = await getDoc(doc(db, "modules", m.id));
-    if (!d.exists()) throw new Error("missing");
-    const { uploaded_at, ...rest } = d.data(); // eslint-disable-line no-unused-vars
-    mod = rest;
+    if (DEMO) mod = demoModule(m);
+    else {
+      // The reading, and the newest copy of this student's unfinished answers.
+      const [d, c] = await Promise.all([
+        getDoc(doc(db, "modules", m.id)),
+        getDoc(doc(db, "progress", `${auth.currentUser.uid}__${m.id}`)).catch((e) => { console.warn("unfinished work", e.code || e); return null; }),
+      ]);
+      if (!d.exists()) throw new Error("missing");
+      const { uploaded_at, ...rest } = d.data(); // eslint-disable-line no-unused-vars
+      mod = rest;
+      if (c && c.exists()) { student.cloud = student.cloud || new Map(); student.cloud.set(m.id, c.data()); }
+    }
+    const back = isReturned(m.id) ? student.returned.get(m.id) : null;
+    const mine = readDraft(m.id);
+    if (back && !(mine && hasAnswers(mine.answers))) {
+      const answers = Object.fromEntries((back.sub.answers || []).filter((a) => String(a.answer ?? "").trim()).map((a) => [a.question_id, a.answer]));
+      local.set(draftKey(m.id), JSON.stringify({ name: student.name, answers, started_at: back.sub.started_at || new Date().toISOString() }));
+      local.set(timeKey(m.id), back.at || back.sub.submitted_at || new Date().toISOString());
+    }
+    restoreDraft(m.id);
   } catch (e) {
     console.error(e);
     app.replaceChildren(h("p", { class: "error-box" }, "This reading couldn't be opened. Check your internet connection, or ask your tutor."),
@@ -371,7 +476,7 @@ async function openModule(m) {
   CFG.studentName = student.name;
   CFG.draftScope = student.studentId;
   CFG.cover = coverUrl(m);
-  CFG.onBack = async () => { await refreshMarks().catch(() => {}); render(); };
+  CFG.onBack = async () => { flushLive(); await refreshMarks().catch(() => {}); render(); };
   CFG.onDraft = (mm, state, done) => liveProgress(mm, state, done);
   CFG.submit = async (sub) => {
     await setDoc(doc(db, "submissions", sub.submission_id), {
@@ -386,57 +491,116 @@ async function openModule(m) {
     local.set(`${DONE_STORE}:${student.studentId}`, JSON.stringify([...done]));
   };
   renderModule(null, mod); // draws its own top bar, with "← My readings" from CFG.onBack
+  if (isReturned(m.id)) {
+    const back = student.returned.get(m.id);
+    document.querySelector("form.questions")?.prepend(h("div", { class: "back-note", role: "note" },
+      h("strong", {}, "Your tutor asked you to work on this again."),
+      back.note ? h("p", {}, `"${back.note}"`) : null,
+      h("p", {}, "Your answers are still here. Fix them, then press Hand in again.")));
+  }
   window.scrollTo(0, 0);
 }
 
-// ---------- live progress -------------------------------------------------
-// While a student works, their answers go to progress/{uid}__{module} every
-// few seconds so the tutor can watch on the teacher view. Failures are quiet:
-// the work is still saved on the device and handed in as before.
-let liveTimer = null;
+// ---------- live progress and cloud save ------------------------------------
+// While a student works, their answers go to progress/{uid}__{module} a few
+// seconds after each change. The tutor watches that on "Live now", and it is
+// the cloud copy that restoreDraft() brings back on another computer or browser
+// profile. It is also sent at once when the student leaves the page or goes
+// back to the list. Failures are quiet: the draft on the device is still there.
+let liveTimer = null, liveSend = null, liveSeen = { id: null, json: "" };
 function liveProgress(m, state, done) {
-  clearTimeout(liveTimer);
+  clearTimeout(liveTimer); liveSend = null;
+  // Note the time whenever an answer really changes, so the newer copy can be
+  // told apart later. Just opening a reading is not a change.
+  const json = JSON.stringify(state.answers);
+  if (done) local.del(timeKey(m.module_id));
+  else if (liveSeen.id !== m.module_id) liveSeen = { id: m.module_id, json };
+  else if (json !== liveSeen.json) { liveSeen.json = json; local.set(timeKey(m.module_id), new Date().toISOString()); }
+  if (DEMO) return;
   const send = () => {
+    liveSend = null;
     const answered = m.questions.filter((q) => String(state.answers[q.question_id] ?? "").trim()).length;
+    // Only the questions touched in this browser are sent, and the write is a
+    // merge. So if the cloud copy could not be read when the reading opened,
+    // saving from here can never wipe answers this browser has not seen. An
+    // answer the student cleared is sent as blank.
     const answers = {};
     for (const q of m.questions) {
-      const a = state.answers[q.question_id];
-      if (a != null && String(a).trim()) answers[q.question_id] = String(a).slice(0, 4000);
+      if (!(q.question_id in state.answers)) continue;
+      answers[q.question_id] = String(state.answers[q.question_id] ?? "").slice(0, 20000);
     }
-    setDoc(doc(db, "progress", `${auth.currentUser.uid}__${m.module_id}`), {
+    const body = {
       uid: auth.currentUser.uid, key: student.key, student_id: student.studentId, student_name: student.name,
-      kind: "regular", module_id: m.module_id, title: m.title,
+      kind: "regular", module_id: m.module_id, title: m.title, started_at: state.started_at || null,
       answered, total: m.questions.length, answers, done: !!done, updated_at: serverTimestamp(),
-    }).catch((e) => console.warn("live progress not sent", e.code || e));
+    };
+    if (student.cloud) { // keep our own copy in step, so "Keep going" shows without a reload
+      const old = student.cloud.get(m.module_id);
+      student.cloud.set(m.module_id, { ...body, answers: { ...(old && old.answers), ...answers }, updated_at: { toMillis: () => Date.now() } });
+    }
+    setDoc(doc(db, "progress", `${auth.currentUser.uid}__${m.module_id}`), body, { merge: true })
+      .catch((e) => console.warn("answers not saved to the cloud", e.code || e));
   };
-  if (done) send(); else liveTimer = setTimeout(send, 4000);
+  if (done) send(); else { liveSend = send; liveTimer = setTimeout(send, 3000); }
 }
+// Send anything still waiting, right now.
+function flushLive() { if (liveSend) { clearTimeout(liveTimer); liveSend(); } }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushLive(); });
+window.addEventListener("pagehide", flushLive);
 
 // ---------- layout preview (this computer only) -----------------------------
 // http://localhost:.../comprehensions/?demo=student or ?demo=teacher fills the
 // pages with made-up marks so the layout can be checked without signing in.
 // It never runs on tutorwise.ca and reads or writes nothing in the database.
 const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search).get("demo") : null;
-export function demoGrades(catalog, ids, studentId) {
+export function demoGrades(catalog, ids, studentId, tag = "") {
   return ids.map((id, i) => {
     const m = catalog.byId.get(id);
+    const late = i >= ids.length / 2;
     const questions = m.q.map((q, j) => {
       const weak = /INF|ANA/.test(q[4]);
-      const score = Math.max(0, Math.min(q[3], Math.round(q[3] * (weak ? 0.45 : 0.9) - ((i + j) % 3 === 0 ? 1 : 0))));
-      return { question_id: q[0], number: q[1], type: q[2] === "mc" ? "multiple_choice" : "short_answer", max_marks: q[3], score,
-        answer: q[2] === "mc" ? "b" : "A made-up answer for the preview.", correct_option: q[2] === "mc" ? "c" : undefined,
-        reasoning: q[2] === "mc" ? null : "Preview comment: you found one detail; add the second.", status: "graded" };
+      const score = tag === "n" ? ((i + j) % 6 === 0 ? q[3] - 1 : q[3])
+        : Math.max(0, Math.min(q[3], Math.round(q[3] * (weak ? (late ? 0.8 : 0.35) : 0.9) - ((i + j) % 3 === 0 ? 1 : 0))));
+      const written = q[2] !== "mc";
+      const points = written && q[3] <= 3 ? Array.from({ length: q[3] }, (_, n) => ({ id: `c${n + 1}`, marks: 1,
+        criterion: n === 0 ? "States the idea" : "Gives one detail from the passage that supports it" })) : null;
+      return { question_id: q[0], number: q[1], type: written ? "short_answer" : "multiple_choice", max_marks: q[3], score,
+        answer: written ? "A made-up answer for the preview." : "b", correct_option: written ? undefined : "c",
+        reasoning: written ? "Preview comment: you found one detail; add the second." : null, status: "graded",
+        ...(points ? { rubric: { marking_criteria: points }, crit: Object.fromEntries(points.map((c, n) => [c.id, n < score])) } : {}),
+        ...(written ? { copied: (i + j) % 4 === 0 ? 0.85 : 0.1 } : {}) };
     });
     const got = questions.reduce((a, q) => a + q.score, 0);
-    return { submission_id: `demo-${i}`, module_id: id, student_id: studentId, status: "complete", released: true, questions,
+    return { submission_id: `demo-${tag}${i}`, module_id: id, student_id: studentId, status: "complete", released: true, questions,
       marks_awarded: got, total_marks: m.marks, percent: Math.round((100 * got) / m.marks), graded_at: `2026-11-${10 + i}T10:00:00Z` };
   });
+}
+// A made-up reading for the preview (the real ones need a sign-in to open).
+function demoModule(m) {
+  return { schema: "tutorwise.module.student/1", module_id: m.id, resource_id: m.rid, version: 1, title: m.title, grade: m.grade,
+    genre: m.genre, text_type: m.type, total_marks: m.marks, student_instructions: "Preview only. This passage and these questions are made up.",
+    passage_paragraphs: [{ n: 1, text: "This is a made-up passage for the preview. The fox waited by the frozen river until the moon came up over the hill." }, { n: 2, text: "Nothing on this page comes from a real reading." }],
+    questions: m.q.map((q) => ({ question_id: q[0], number: q[1], marks: q[3], type: q[2] === "mc" ? "multiple_choice" : q[3] >= 3 ? "long_answer" : "short_answer",
+      text: q[2] === "mc" ? "A made-up multiple-choice question." : "A made-up written question.",
+      ...(q[2] === "mc" ? { options: ["a", "b", "c", "d"].map((o) => ({ key: o, text: `Choice ${o}` })) } : {}) })) };
 }
 if (DEMO === "student") {
   const catalog = await loadCatalog();
   const ids = catalog.modules.filter((m) => m.grade === 5).slice(0, 14).map((m) => m.id);
-  student = { key: "DEMO", studentId: "demo", name: "Demo Student", ids, catalog, grades: new Map(), handed: new Set(ids.slice(0, 7)), subs: new Map() };
-  for (const g of demoGrades(catalog, ids.slice(0, 6), "demo")) student.grades.set(g.module_id, g);
+  student = { key: "DEMO", studentId: "demo", name: "Demo Student", ids, catalog, grades: new Map(), handed: new Set(ids.slice(0, 7)), subs: new Map(),
+    skillModules: ["essay", "mainidea", "osslt"], work: new Map([["mainidea", { module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }]]) };
+  if (location.hash === "#modules") V.tab = "modules";
+  for (const g of demoGrades(catalog, ids.slice(0, 7), "demo")) student.grades.set(g.module_id, g);
+  // One reading was sent back by the tutor, with the first try's answers.
+  const again = catalog.byId.get(ids[9]);
+  student.returned = new Map([[again.id, { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z",
+    sub: { started_at: "2026-11-29T15:00:00.000Z", submitted_at: "2026-11-29T15:30:00.000Z",
+      answers: again.q.map((q) => ({ question_id: q[0], answer: q[2] === "mc" ? "a" : "first try answer" })) } }]]);
+  // One reading has work "in the cloud" that this browser has never seen (as if done on another computer).
+  const away = catalog.byId.get(ids[8]);
+  student.cloud = new Map([[away.id, { kind: "regular", module_id: away.id, done: false, started_at: "2026-11-28T15:00:00.000Z",
+    updated_at: { toMillis: () => Date.parse("2026-11-28T15:20:00.000Z") },
+    answers: Object.fromEntries(away.q.slice(0, 3).map((q) => [q[0], q[2] === "mc" ? "c" : "An answer written on another computer."])) }]]);
   render();
 } else if (DEMO === "teacher") {
   window.TW_DEMO = { demoGrades };

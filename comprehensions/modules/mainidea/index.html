@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Main Idea & Summary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, encouraging, clear — a reading workbook for a 10-year-old
+   IDEA: a classroom reading folder — story page on the left, worksheet on the right
+   PICTURE: three illustrated story covers; inside, the working story + activity
+   COLOUR and TYPE: sky blue field, sunflower accent, leaf green for "correct"; Fredoka titles, Atkinson Hyperlegible body
+   LAYOUT: blue band header, cover cards grid; story view = story column + sticky activity column, stacks under 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f8ff,#0f1a2e);--card:light-dark(#ffffff,#172540);--ink:light-dark(#14213d,#e8eefc);
+--muted:light-dark(#55617a,#a7b3cc);--blue:light-dark(#2563eb,#5b8cff);--band:light-dark(#2563eb,#1b3a86);
+--sun:#ffc83d;--sunsoft:light-dark(#fff4cf,#3b3216);--good:light-dark(#15803d,#4ade80);--goodsoft:light-dark(#e7f7ec,#14301f);
+--bad:light-dark(#b42318,#ff8a80);--badsoft:light-dark(#fdecea,#3a1a1a);--line:light-dark(#d6e0f2,#2b3b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+header.band{background:var(--band);color:#fff;padding-bottom:clamp(28px,4vw,52px)}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:.4em 0 0;max-width:60ch;opacity:.92}
+.wrap{max-width:1180px;margin:0 auto}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:44px}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn{background:var(--blue);color:#fff;border:0;padding:10px 20px;font-weight:700}
+.btn.ghost{background:transparent;color:var(--blue);border:2px solid var(--blue)}
+.btn:disabled{opacity:.45;cursor:default}
+/* covers */
+.covers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:-56px}
+.cover{background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgb(20 33 61/.14);display:flex;flex-direction:column;text-align:left;border:0;padding:0;color:inherit}
+.cover svg{display:block;width:100%;height:auto}
+.cover .b{padding:16px 20px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cover h2{font-size:24px}
+.cover .meta{color:var(--muted);font-size:15px}
+.dots{display:flex;gap:6px;margin-top:auto;padding-top:6px;align-items:center;font-size:14px;color:var(--muted)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--line)}.dot.on{background:var(--good)}
+.how{margin-top:34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.how div{background:var(--card);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}
+.how b{font-family:Fredoka,sans-serif;font-weight:600;color:var(--blue);display:block;font-size:18px}
+/* story view */
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.steps button{background:rgb(255 255 255/.14);color:#fff;border:2px solid transparent;padding:6px 14px;font-weight:700;font-size:15px}
+.steps button.cur{background:#fff;color:var(--band)}
+.steps button.done::after{content:" ✓";color:var(--sun)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;align-items:start}
+.story{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,32px);border:1px solid var(--line)}
+.story h2{font-size:28px;margin-bottom:14px}
+.story p{margin:0 0 .9em;text-indent:1.4em}
+.act{background:var(--card);border-radius:18px;padding:clamp(18px,3vw,28px);border:1px solid var(--line);position:sticky;top:16px}
+.act h3{font-size:24px;margin-bottom:6px}
+.act .lead{color:var(--muted);margin:0 0 16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.act{position:static}}
+/* ordering */
+.pool,.order{display:flex;flex-direction:column;gap:8px;list-style:none;padding:0;margin:0}
+.chip{width:100%;text-align:left;background:var(--bg);border:2px solid var(--line);color:var(--ink);padding:10px 14px;display:flex;gap:10px;align-items:flex-start}
+.chip .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px}
+.chip.ok{border-color:var(--good);background:var(--goodsoft)}.chip.no{border-color:var(--bad);background:var(--badsoft)}
+.lbl{font-weight:700;margin:16px 0 8px;font-size:15px;color:var(--muted)}
+.empty{border:2px dashed var(--line);border-radius:12px;padding:14px;color:var(--muted);text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.fb{margin-top:14px;padding:12px 16px;border-radius:12px;font-weight:700}
+.fb.ok{background:var(--goodsoft);color:var(--good)}.fb.no{background:var(--badsoft);color:var(--bad)}
+.fb span{display:block;font-weight:400;color:var(--ink)}
+/* mc */
+.opt{width:100%;text-align:left;background:var(--bg);border:2px solid var(--line);color:var(--ink);padding:12px 16px;margin-bottom:10px}
+.opt.ok{border-color:var(--good);background:var(--goodsoft)}.opt.no{border-color:var(--bad);background:var(--badsoft)}
+.tip{background:var(--sunsoft);border-radius:12px;padding:12px 16px;font-size:15px;margin-bottom:16px}
+/* write */
+.box{margin-bottom:18px}
+.box label{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px;color:var(--blue);display:block}
+.box small{display:block;color:var(--muted);font-size:14px;margin-bottom:6px}
+textarea{width:100%;min-height:84px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.starters{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.starters button{min-height:34px;padding:4px 10px;font-size:14px;background:var(--sunsoft);border:1px solid var(--sun);color:var(--ink)}
+.box.main label{color:light-dark(#a16207,var(--sun))}.box.conc label{color:var(--good)}
+/* finish */
+.para{background:var(--bg);border-radius:14px;padding:16px 18px;border:2px solid var(--line);white-space:pre-wrap}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}
+.check input{width:22px;height:22px;flex:none;margin-top:3px;accent-color:var(--good)}
+.star{font-family:Fredoka,sans-serif;font-size:22px;color:var(--good);margin-top:14px}
+.note{color:var(--muted);font-size:14px;margin-top:10px}
+.modes{display:inline-flex;gap:4px;background:rgb(0 0 0/.18);padding:4px;border-radius:14px;margin-top:18px;flex-wrap:wrap}
+.modes button{background:transparent;color:#fff;border:0;padding:8px 18px;font-weight:700}
+.modes button.cur{background:#fff;color:var(--band)}
+.modedesc{font-size:15px;margin-top:10px!important}
+.modetag{background:var(--sun);color:#14213d;font-weight:700;border-radius:999px;padding:4px 14px;font-size:15px}
+.msg{font-size:14px;margin-top:4px;min-height:0}.msg.bad{color:var(--bad);font-weight:700}
+.model{margin:12px 0 0;padding-left:1.4em;color:var(--muted)}
+.reqs{list-style:none;padding:0;margin:0 0 4px;font-size:15px}
+.reqs li{padding:5px 0 5px 30px;position:relative;color:var(--muted)}
+.reqs li::before{content:"";position:absolute;left:0;top:7px;width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.reqs li.ok{color:var(--good)}.reqs li.ok::before{background:var(--good);border-color:var(--good)}
+.hidden-story{border:2px dashed var(--line);border-radius:14px;padding:24px;text-align:center;color:var(--muted)}
+.hidden-story p{text-indent:0}.peekbar{text-indent:0!important;color:var(--bad)!important;font-weight:700}
+.hide{display:none!important}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<div id="home">
+  <header class="band" style="padding-bottom:96px"><div class="wrap">
+    <h1>Main Idea &amp; Summary</h1>
+    <p>Pick a level, then pick a story. Find the key events and the main idea, and write your own summary from beginning to end.</p>
+    <div class="modes" id="modes" role="group" aria-label="Level"></div>
+    <p class="modedesc" id="modedesc"></p>
+  </div></header>
+  <main class="band" style="padding-top:0"><div class="wrap">
+    <div class="covers" id="covers"></div>
+    <div class="how">
+      <div><b>1. Events</b>Find the big events and put them in order.</div>
+      <div><b>2. Main idea</b>Figure out what the whole story is mostly about.</div>
+      <div><b>3. Write</b>Summarize the beginning, middle and end in your own words.</div>
+      <div><b>4. Finish</b>Add a concluding sentence and check your work.</div>
+    </div>
+  </div></main>
+</div>
+
+<div id="view" class="hide">
+  <header class="band"><div class="wrap">
+    <div class="top">
+      <button class="btn ghost" id="back" style="color:#fff;border-color:#fff">← All stories</button><span class="modetag" id="modetag"></span>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div></header>
+  <main class="band"><div class="wrap grid">
+    <article class="story" id="story"></article>
+    <section class="act pop" id="act"></section>
+  </div></main>
+</div>
+
+<script>
+{
+const ART = {
+garden:`<svg viewBox="0 0 400 190"><rect width="400" height="190" fill="#9fd3ff"/><circle cx="330" cy="46" r="26" fill="#ffc83d"/><rect x="40" y="70" width="140" height="120" fill="#5b6b8c"/><rect x="200" y="96" width="170" height="94" fill="#6e7fa3"/><g fill="#cfe3ff">${[0,1,2].map(r=>[0,1,2,3].map(c=>`<rect x="${56+c*30}" y="${100+r*28}" width="16" height="16" rx="2"/>`).join('')).join('')}</g><rect x="200" y="88" width="170" height="10" fill="#4a5878"/><g>${[0,1,2,3].map(i=>`<rect x="${212+i*40}" y="70" width="32" height="20" rx="3" fill="#a0642c"/><circle cx="${222+i*40}" cy="64" r="9" fill="#3fa34d"/><circle cx="${234+i*40}" cy="60" r="10" fill="#2f8f3f"/>${i%2?`<circle cx="${226+i*40}" cy="58" r="4" fill="#e5483d"/>`:''}`).join('')}</g></svg>`,
+goal:`<svg viewBox="0 0 400 190"><rect width="400" height="190" fill="#9fd3ff"/><rect y="120" width="400" height="70" fill="#4caf50"/><rect y="120" width="400" height="6" fill="#3d9142"/><g stroke="#fff" stroke-width="5" fill="none"><path d="M250 128V48h120v80"/></g><g stroke="#fff" stroke-width="1.5" opacity=".7">${[0,1,2,3,4,5].map(i=>`<line x1="${262+i*20}" y1="50" x2="${262+i*20}" y2="126"/>`).join('')}${[0,1,2].map(i=>`<line x1="252" y1="${70+i*20}" x2="368" y2="${70+i*20}"/>`).join('')}</g><circle cx="300" cy="96" r="20" fill="#fff"/><path d="M300 82l10 8-4 12h-12l-4-12z" fill="#14213d"/><path d="M110 150c40-40 110-62 170-58" stroke="#fff" stroke-width="3" stroke-dasharray="6 8" fill="none"/><circle cx="96" cy="150" r="12" fill="#ffc83d"/></svg>`,
+trophy:`<svg viewBox="0 0 400 190"><rect width="400" height="190" fill="#ffe7a8"/><rect y="138" width="400" height="52" fill="#c98b4a"/><rect y="134" width="400" height="8" fill="#a8703a"/><g transform="translate(200 0)"><rect x="-34" y="118" width="68" height="18" rx="3" fill="#7a4b22"/><rect x="-10" y="96" width="20" height="24" fill="#e0a812"/><path d="M-40 40h80v18c0 26-18 40-40 40s-40-14-40-40z" fill="#ffc83d"/><path d="M-40 48h-16c0 20 10 28 22 28M40 48h16c0 20-10 28-22 28" stroke="#e0a812" stroke-width="6" fill="none"/><path d="M-6 44l-6 22M4 46l2 16" stroke="#8a5a12" stroke-width="2"/></g><circle cx="128" cy="150" r="10" fill="#e0a812"/><path d="M122 146l12 6" stroke="#8a5a12" stroke-width="2"/></svg>`
+};
+
+const STORIES = [
+{id:"garden",title:"The Garden on the Roof",art:"garden",blurb:"Leo wants a garden, but he lives in an apartment.",
+text:[
+"Leo lived on the fifth floor of a tall apartment building in the middle of the city. There were no trees on his street, only concrete, cars, and a few pigeons. One day his teacher showed the class pictures of vegetable gardens. Leo wished he could grow something, but he did not have a backyard.",
+"That evening, Leo noticed the empty roof of his building. It was flat, sunny, and covered in old leaves. He asked the building manager, Mrs. Patel, if he could start a garden there. She frowned. “It would be a lot of work,” she said, “and you would need help.”",
+"Leo did not give up. He made a poster that said, “Help Build a Roof Garden! Saturday at 10:00.” He taped it next to the mailboxes. On Saturday, Leo waited on the roof, worried that no one would come. Then the door opened. Mr. Chen from the third floor brought old wooden boxes. The Garcia twins carried bags of soil. Even Mrs. Patel came with a watering can.",
+"Together, they filled the boxes and planted tomato, bean, and lettuce seeds. Every day after school, Leo climbed the stairs to water the plants. Some days were hot, and some seeds never sprouted, but slowly the roof turned green.",
+"By the end of the summer, the neighbours held a picnic on the roof. They ate salad made from the lettuce they had grown. People who had never spoken before were laughing together. Leo looked around and smiled. His small idea had grown into something much bigger than a garden."],
+events:["Leo wishes he could grow a garden, but he has no backyard.","Mrs. Patel says a roof garden would be a lot of work.","Leo puts up a poster asking neighbours to help.","The neighbours plant seeds together on the roof.","Everyone has a picnic with food from the garden."],
+mix:[3,0,4,2,1],
+mc:[
+["Leo lives on the fifth floor of an apartment building.","That's a true detail, but it's only a small part of the story. The main idea covers the whole story."],
+["One person's idea and hard work can bring a whole community together.",""],
+["Tomatoes and beans grow best in the summer.","The story doesn't teach us about growing vegetables. Think about what happens to the people."],
+["Mrs. Patel does not like gardens.","Mrs. Patel helps in the end! Look at the whole story, not one moment."]],
+ans:1},
+{id:"goal",title:"Amir's First Goal",art:"goal",blurb:"Amir is new and afraid to join the recess soccer game.",
+text:[
+"Amir and his family had just moved to Canada. At his new school, everyone seemed to have friends already. At recess, the boys played soccer, but Amir only watched from the fence. He loved soccer, but he did not know many English words yet, and he was afraid of making mistakes.",
+"One day, a boy named Jonah rolled the ball over to him. “Want to play?” he asked. Amir nodded, but when the game started, he could not understand the shouts. He ran the wrong way and missed an easy pass. A few kids laughed, and Amir’s face felt hot.",
+"That night, Amir almost decided to stop playing. Instead, he asked his older sister to teach him soccer words in English, like “pass,” “open,” and “shoot.” Every evening, he practised kicking a ball against the wall behind his building and saying the words out loud.",
+"The next week, Amir joined the game again. When Jonah yelled, “I’m open!” Amir understood right away and passed him the ball. Later, Jonah passed it back. Amir took a deep breath and kicked as hard as he could.",
+"The ball flew past the goalie and into the net. His team cheered and gave him high-fives. On the way back inside, Jonah asked Amir to sit with him at lunch. Amir smiled. He was not just the new kid anymore. He was part of the team."],
+events:["Amir only watches soccer because he is afraid of making mistakes.","Amir joins a game but runs the wrong way and misses a pass.","Amir practises soccer words and kicking every evening.","Amir understands Jonah and passes him the ball.","Amir scores a goal and becomes part of the team."],
+mix:[2,4,0,3,1],
+mc:[
+["Amir's sister knows a lot of English words.","That's a small detail. The main idea is about the whole story."],
+["Soccer is the most popular game at recess.","The story isn't really about soccer being popular. What did Amir do, and what changed for him?"],
+["Practising and not giving up helped Amir feel like he belonged.",""],
+["Some kids laughed when Amir made a mistake.","That happens in the middle, but it's just one moment, not what the whole story is about."]],
+ans:2},
+{id:"trophy",title:"The Broken Trophy",art:"trophy",blurb:"Ben breaks his sister's trophy and hides it.",
+text:[
+"Ben’s big sister, Maya, had a shiny gold trophy from her swim meet. It sat on the shelf in the living room, and everyone who visited admired it. Ben was not allowed to touch it, but one afternoon, when no one was home, he picked it up to see how heavy it was.",
+"Suddenly, the trophy slipped out of his hands. It hit the floor, and the little swimmer on top snapped off. Ben’s heart pounded. He quickly put the trophy back on the shelf and hid the broken piece in his sock drawer.",
+"At dinner, Maya noticed the trophy and gasped. “Who broke it?” she asked. Ben stared at his plate and said nothing. For the next two days, he could not stop thinking about it. He had trouble sleeping, and even his favourite video game was not fun anymore.",
+"Finally, Ben took the broken piece out of the drawer and knocked on Maya’s door. “I broke it,” he said quietly. “I’m sorry I hid it.” He expected her to yell, but Maya was quiet for a moment. “Thank you for telling me the truth,” she said.",
+"That weekend, Ben used his allowance to buy strong glue. He and Maya fixed the trophy together, carefully holding the swimmer in place until it dried. There was still a tiny crack, but Maya said it would remind her of the day her little brother was brave. Ben felt lighter than he had in days."],
+events:["Ben picks up Maya's trophy even though he is not allowed to.","The trophy breaks, and Ben hides the broken piece.","Ben feels guilty and cannot stop thinking about it.","Ben tells Maya the truth and says sorry.","Ben and Maya fix the trophy together."],
+mix:[4,1,3,0,2],
+mc:[
+["Telling the truth about a mistake is hard, but it makes things better.",""],
+["Maya is a very good swimmer.","That's a detail from the beginning. The story is mostly about Ben."],
+["Ben should not play video games.","Video games are only a small detail. Think about Ben's big choice."],
+["Trophies break easily if you drop them.","That's true in the story, but it's not the lesson. What did Ben learn?"]],
+ans:0}
+];
+
+const MODES={
+ practice:{name:"Practice",desc:"Tap the events in order, choose the main idea, and use sentence starters.",steps:["Order","Main idea","Write","Finish"]},
+ challenge:{name:"Challenge",desc:"Write the events and the main idea yourself, with no starters. Everything has to be in your own words.",steps:["Events","Main idea","Write","Finish"]},
+ expert:{name:"Expert",desc:"Like Challenge, but the story hides after you read it, and your summary must be 50 to 90 words.",steps:["Read","Events","Main idea","Write","Finish"]}};
+const PFIELDS=[
+["beg","Beginning","Who is the main character? Where are they? What is the problem?",["At the beginning,","In the beginning,"],""],
+["mid","Middle","What are the 2–3 most important things that happen?",["Next,","Then,","After that,"],""],
+["end","End","How is the problem solved? How does the story finish?",["In the end,","Finally,"],""],
+["main","Main idea","In ONE sentence: what is the whole story mostly about?",["This story is mostly about"],"main"],
+["conc","Concluding sentence","Wrap it up. Say the main idea in new words, or tell what the character learned.",["In conclusion,","This story shows that","The character learned that"],"conc"]];
+const CFIELDS=[
+["beg","Beginning","Who, where, and what is the problem?",12,""],
+["mid","Middle","The 2–3 most important events, in order.",20,""],
+["end","End","How is the problem solved? How does it finish?",10,""],
+["conc","Concluding sentence","Wrap up the summary without repeating your main idea word for word.",8,"conc"]];
+const TRANS=["first","at the beginning","in the beginning","next","then","after that","later","soon","meanwhile","finally","in the end","at the end","eventually","the next day","the next week","that night","one day"];
+const CHECKS=["I told the events in order: beginning, middle, end.","I used my own words.","I left out small details.","My main idea is about the WHOLE story.","My concluding sentence wraps up the summary."];
+
+const KEY="mi-summary-module-v2";
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));
+  // read by the TutorWise page around this module: story rounds finished, out of 3 stories x 3 modes
+  const n=Object.keys(S).filter(k=>k.includes(":")&&S[k]&&Array.isArray(S[k].checks)&&CHECKS.every((_,i)=>S[k].checks[i])).length;
+  localStorage.setItem("tw-module-progress:mainidea",JSON.stringify({pct:Math.round(100*n/9),label:n+" of 9 story rounds finished"}))}catch(e){}};
+let mode=MODES[S._mode]?S._mode:"practice";
+const st=id=>(S[id+":"+mode]=S[id+":"+mode]||{step:0,order:[],orderOK:false,pick:null,mcOK:false,w:{},ev:["","","","",""],evDone:false,main:"",mainDone:false,checks:[],read:false,peeks:0});
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const norm=t=>String(t||"").toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g," ").split(/\s+/).filter(Boolean);
+const wc=t=>norm(t).length;
+let cur=null,peekTimer=null,peeking=false;
+function copied(t){const w=norm(t);if(w.length<6)return false;const s=" "+norm(cur.text.join(" ")).join(" ")+" ";
+  for(let i=0;i+6<=w.length;i++)if(s.includes(" "+w.slice(i,i+6).join(" ")+" "))return true;return false;}
+const transUsed=d=>{const t=" "+norm(["beg","mid","end"].map(k=>d.w[k]||"").join(" ")).join(" ")+" ";return TRANS.filter(x=>t.includes(" "+x+" "));};
+const sumWords=d=>CFIELDS.reduce((n,f)=>n+wc(d.w[f[0]]),0);
+function writeReqs(d){
+  const r=CFIELDS.map(([k,l,,min])=>[`${l}: at least ${min} words (${wc(d.w[k])} now)`,wc(d.w[k])>=min]);
+  r.push([`Use at least 3 time-order words like “next”, “then”, “finally” (${transUsed(d).length} now)`,transUsed(d).length>=3]);
+  r.push(["Everything is in your own words (no copying from the story)",!CFIELDS.some(f=>copied(d.w[f[0]]))]);
+  if(mode==="expert"){const n=sumWords(d);r.push([`Whole summary is 50–90 words (${n} now)`,n>=50&&n<=90]);}
+  return r;}
+function wrote(d){return mode==="practice"?PFIELDS.every(f=>(d.w[f[0]]||"").trim().length>5):writeReqs(d).every(x=>x[1]);}
+function flag(name,d){return {Order:d.orderOK,"Main idea":mode==="practice"?d.mcOK:d.mainDone,Events:d.evDone,Write:wrote(d),Finish:d.checks.filter(Boolean).length===CHECKS.length,Read:d.read}[name];}
+const doneFlags=d=>MODES[mode].steps.map(n=>flag(n,d));
+const stepName=d=>MODES[mode].steps[Math.min(d.step,MODES[mode].steps.length-1)];
+const goIdx=n=>MODES[mode].steps.indexOf(n);
+
+function home(){
+  $("modes").innerHTML=Object.entries(MODES).map(([k,m])=>`<button data-mode="${k}" class="${k===mode?"cur":""}" aria-pressed="${k===mode}">${m.name}</button>`).join("");
+  $("modedesc").textContent=MODES[mode].desc;
+  $("covers").innerHTML=STORIES.map(s=>{const f=doneFlags(st(s.id)),n=f.filter(Boolean).length,t=f.length;
+    return `<button class="cover" data-id="${s.id}">${ART[s.art]}<div class="b"><h2>${esc(s.title)}</h2><div class="meta">${esc(s.blurb)}</div>
+    <div class="dots">${f.map(x=>`<span class="dot${x?" on":""}"></span>`).join("")}<span>${n===t?"Complete!":n?`${n} of ${t} done`:"Not started"}</span></div></div></button>`}).join("");
+  $("home").classList.remove("hide");$("view").classList.add("hide");scrollTo(0,0);}
+function open(id){cur=STORIES.find(s=>s.id===id);$("home").classList.add("hide");$("view").classList.remove("hide");$("modetag").textContent=MODES[mode].name+" mode";render();scrollTo(0,0);}
+function renderStory(d){
+  const hidden=mode==="expert"&&d.read&&!peeking;
+  $("story").innerHTML=hidden?`<h2>${esc(cur.title)}</h2><div class="hidden-story"><p>The story is hidden. In Expert mode you write from memory.</p><button class="btn ghost" data-act="peek">Peek for 15 seconds</button><p class="note">Peeks used: ${d.peeks}</p></div>`
+   :`<h2>${esc(cur.title)}</h2>${peeking?`<p class="note peekbar">Peeking… the story hides again in a few seconds.</p>`:""}`+cur.text.map(p=>`<p>${esc(p)}</p>`).join("");}
+function steps(d){const f=doneFlags(d);
+  $("steps").innerHTML=MODES[mode].steps.map((n,i)=>`<button data-step="${i}" class="${i===d.step?"cur":""} ${f[i]?"done":""}">${i+1}. ${n}</button>`).join("");}
+function render(){const d=st(cur.id);steps(d);renderStory(d);const a=$("act");a.classList.remove("pop");void a.offsetWidth;a.classList.add("pop");
+  const n=stepName(d);
+  a.innerHTML=n==="Order"?stepOrder(d):n==="Read"?stepRead(d):n==="Events"?stepEvents(d):n==="Main idea"?(mode==="practice"?stepMC(d):stepMainWrite(d)):n==="Write"?(mode==="practice"?stepWrite(d):stepCWrite(d)):stepFinish(d);
+  save();}
+const next=(n,label)=>`<div class="row"><button class="btn" data-go="${goIdx(n)}">${label} →</button></div>`;
+
+function stepRead(d){
+  return `<h3>Read carefully</h3><p class="lead">Read the whole story, maybe twice. Once you hide it, you'll write everything from memory. You can still peek, but every peek is counted.</p>
+  <div class="tip">While you read, think about three things: Who is the story about? What is the problem? How is it solved?</div>
+  ${d.read?`<div class="fb ok">Story hidden.<span>Now write from memory.</span></div>${next("Events","Next: Write the events")}`:`<div class="row"><button class="btn" data-act="hide">I've read it. Hide the story.</button></div>`}`;}
+function stepOrder(d){
+  const pool=cur.mix.filter(i=>!d.order.includes(i));const checked=d.order.length===5&&d._checked;
+  return `<h3>Put the events in order</h3><p class="lead">Read the story. Then tap the events in the order they happen.</p>
+  <div class="lbl">Your order</div>
+  ${d.order.length?`<ol class="order">${d.order.map((i,k)=>`<li><button class="chip${checked||d.orderOK?(i===k?" ok":" no"):""}" data-un="${i}"><span class="n">${k+1}</span>${esc(cur.events[i])}</button></li>`).join("")}</ol>`:`<div class="empty">Tap an event below to start.</div>`}
+  ${pool.length?`<div class="lbl">Events to place</div><ul class="pool">${pool.map(i=>`<li><button class="chip" data-add="${i}">${esc(cur.events[i])}</button></li>`).join("")}</ul>`:""}
+  <div class="row"><button class="btn" data-act="checkOrder" ${d.order.length<5?"disabled":""}>Check my order</button><button class="btn ghost" data-act="resetOrder">Start over</button></div>
+  ${d.orderOK?`<div class="fb ok">Great job! All five events are in order.<span>These are the big events. You'll use them to write your summary.</span></div>${next("Main idea","Next: Main idea")}`
+   :checked?`<div class="fb no">Almost! The red ones are in the wrong spot.<span>Tap a red event to take it out, then try again. Look back at the story.</span></div>`:""}`;}
+function stepEvents(d){
+  return `<h3>Write the 5 key events</h3><p class="lead">In your own words, write the <b>five most important events</b> in the order they happen. Keep each one to one short sentence and skip small details.</p>
+  ${d.ev.map((v,i)=>`<div class="box"><label for="ev-${i}">Event ${i+1}${i===0?" (beginning)":i===4?" (end)":""}</label>
+  <textarea id="ev-${i}" data-ev="${i}" rows="2" ${d.evDone?"readonly":""}>${esc(v)}</textarea><div class="msg" id="evm-${i}"></div></div>`).join("")}
+  ${d.evDone?`<div class="fb ok">Events done!<span>Now compare with one possible answer. Did you get the same big events? It's OK if your words are different.</span></div>
+   <ol class="model">${cur.events.map(e=>`<li>${esc(e)}</li>`).join("")}</ol>
+   <div class="row"><button class="btn" data-go="${goIdx("Main idea")}">Next: Main idea →</button><button class="btn ghost" data-act="editEv">Edit my events</button></div>`
+  :`<div class="row"><button class="btn" data-act="checkEv">Check my events</button></div><div id="evfb"></div>`}`;}
+function stepMainWrite(d){
+  return `<h3>Write the main idea</h3><p class="lead">In <b>one sentence</b>, write what the whole story is mostly about. Think about the lesson.</p>
+  <div class="tip">A good main idea:<br>• fits the beginning, the middle <b>and</b> the end<br>• is not just one event from the story<br>• often tells the lesson the character learns</div>
+  <div class="box main"><label for="mainw">My main idea</label><textarea id="mainw" data-main="1" rows="3" ${d.mainDone?"readonly":""}>${esc(d.main)}</textarea><div class="msg" id="mainm"></div></div>
+  ${d.mainDone?`<div class="fb ok">Main idea written!<span>Now compare with this one: <i>${esc(cur.mc[cur.ans][0])}</i> Does yours say something similar?</span></div>
+   <div class="row"><button class="btn" data-go="${goIdx("Write")}">Next: Write your summary →</button><button class="btn ghost" data-act="editMain">Edit my main idea</button></div>`
+  :`<div class="row"><button class="btn" data-act="checkMain">Check my main idea</button></div>`}`;}
+function stepMC(d){
+  return `<h3>What is the main idea?</h3><p class="lead">The main idea is what the <b>whole</b> story is mostly about. It's often the lesson.</p>
+  <div class="tip">Hint: a small detail tells about <i>one part</i> of the story. The main idea fits <i>every part</i>.</div>
+  ${cur.mc.map((o,i)=>`<button class="opt${d.pick===i?(i===cur.ans?" ok":" no"):""}" data-pick="${i}">${esc(o[0])}</button>`).join("")}
+  ${d.pick===null?"":d.pick===cur.ans?`<div class="fb ok">Yes! That's the main idea.<span>It tells what the whole story is about, from beginning to end.</span></div>${next("Write","Next: Write your summary")}`
+   :`<div class="fb no">Not quite.<span>${esc(cur.mc[d.pick][1])} Try another one.</span></div>`}`;}
+function stepWrite(d){
+  return `<h3>Write your summary</h3><p class="lead">Use your own words. Tell only the <b>most important</b> parts. Tap a yellow sentence starter if you need help.</p>
+  ${PFIELDS.map(([k,l,h,starts,cls])=>`<div class="box ${cls}"><label for="f-${k}">${l}</label><small>${h}</small>
+  <textarea id="f-${k}" data-w="${k}" rows="3">${esc(d.w[k]||"")}</textarea>
+  <div class="starters">${starts.map(s=>`<button data-start="${k}" data-text="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`).join("")}
+  <div class="row"><button class="btn" data-go="${goIdx("Finish")}" id="toFinish" ${wrote(d)?"":"disabled"}>Next: Check my work →</button></div>
+  <p class="note" id="wnote">${wrote(d)?"Nice work! Your writing saves automatically on this device.":"Fill in all five boxes to go on. Your writing saves automatically on this device."}</p>`;}
+function stepCWrite(d){
+  return `<h3>Write your summary</h3><p class="lead">Write it all yourself. There are no sentence starters in ${MODES[mode].name} mode. Use your events from step ${goIdx("Events")+1} to help you.</p>
+  ${CFIELDS.map(([k,l,h,min,cls])=>`<div class="box ${cls}"><label for="f-${k}">${l}</label><small>${h}</small>
+  <textarea id="f-${k}" data-w="${k}" rows="${k==="mid"?5:3}">${esc(d.w[k]||"")}</textarea></div>`).join("")}
+  <div class="lbl">To finish this step</div><ul class="reqs" id="reqs">${reqHTML(d)}</ul>
+  <div class="row"><button class="btn" data-go="${goIdx("Finish")}" id="toFinish" ${wrote(d)?"":"disabled"}>Next: Check my work →</button></div>`;}
+const reqHTML=d=>writeReqs(d).map(([t,ok])=>`<li class="${ok?"ok":""}">${esc(t)}</li>`).join("");
+function stepFinish(d){
+  const w=k=>(d.w[k]||"").trim();const main=mode==="practice"?w("main"):d.main.trim();
+  const para=[w("beg"),w("mid"),w("end"),w("conc")].filter(Boolean).join(" ");
+  const all=d.checks.filter(Boolean).length===CHECKS.length;
+  return `<h3>Check your work</h3><p class="lead">Here is your summary as one paragraph. Read it out loud!</p>
+  <div class="lbl">Main idea</div><div class="para">${esc(main)||"<i>(not written yet)</i>"}</div>
+  <div class="lbl">My summary${mode!=="practice"?` · ${wc(para)} words`:""}${mode==="expert"?` · ${d.peeks} peek${d.peeks===1?"":"s"}`:""}</div><div class="para">${esc(para)||"<i>(not written yet)</i>"}</div>
+  <div class="row"><button class="btn ghost" data-act="copy">Copy my summary</button><button class="btn ghost" data-go="${goIdx("Write")}">← Fix my writing</button><span id="copied" class="note"></span></div>
+  <div class="lbl" style="margin-top:22px">Checklist: tick each one when it's true</div>
+  ${CHECKS.map((c,i)=>`<label class="check"><input type="checkbox" data-chk="${i}" ${d.checks[i]?"checked":""}><span>${esc(c)}</span></label>`).join("")}
+  ${all?`<div class="star">★ Story complete in ${MODES[mode].name} mode!</div><div class="row"><button class="btn" data-act="home">Pick another story →</button></div>`:""}`;}
+
+function setMsg(id,t){const m=$(id);if(m){m.textContent=t;m.className="msg"+(t?" bad":"")}}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.mode){mode=t.dataset.mode;S._mode=mode;save();return home();}
+  if(t.dataset.id)return open(t.dataset.id);
+  if(t.id==="back"){clearTimeout(peekTimer);peeking=false;return home();}
+  const d=cur&&st(cur.id);if(!d)return;
+  if(t.dataset.step!==undefined){d.step=+t.dataset.step;return render();}
+  if(t.dataset.go!==undefined){d.step=+t.dataset.go;render();return $("act").scrollIntoView({block:"start"});}
+  if(t.dataset.add!==undefined){d.order.push(+t.dataset.add);d._checked=false;return render();}
+  if(t.dataset.un!==undefined){if(d.orderOK)return;d.order=d.order.filter(i=>i!==+t.dataset.un);d._checked=false;return render();}
+  if(t.dataset.pick!==undefined){if(d.mcOK)return;d.pick=+t.dataset.pick;d.mcOK=d.pick===cur.ans;return render();}
+  if(t.dataset.start){const ta=$("f-"+t.dataset.start),v=ta.value.trim();ta.value=(v?v+" ":"")+t.dataset.text+" ";ta.focus();ta.dispatchEvent(new Event("input",{bubbles:true}));return;}
+  const act=t.dataset.act;
+  if(act==="checkOrder"){d._checked=true;d.orderOK=d.order.every((v,k)=>v===k);return render();}
+  if(act==="resetOrder"){d.order=[];d.orderOK=false;d._checked=false;return render();}
+  if(act==="hide"){d.read=true;return render();}
+  if(act==="peek"){d.peeks++;peeking=true;save();renderStory(d);clearTimeout(peekTimer);peekTimer=setTimeout(()=>{peeking=false;if(cur)renderStory(st(cur.id))},15000);return;}
+  if(act==="checkEv"){let ok=true;d.ev.forEach((v,i)=>{let m="";if(wc(v)<4)m="Write a full sentence (at least 4 words).";else if(copied(v))m="This looks copied from the story. Say it in your own words.";
+      else if(d.ev.some((o,j)=>j<i&&norm(o).join(" ")===norm(v).join(" ")))m="This is the same as another event.";if(m)ok=false;setMsg("evm-"+i,m);});
+    if(ok){d.evDone=true;return render();}
+    $("evfb").innerHTML=`<div class="fb no">Not yet.<span>Fix the boxes marked in red, then check again.</span></div>`;return;}
+  if(act==="editEv"){d.evDone=false;return render();}
+  if(act==="checkMain"){const v=d.main;let m="";if(wc(v)<8)m="Write a full sentence about the WHOLE story (at least 8 words).";else if(copied(v))m="This looks copied from the story. Use your own words.";
+    else if(wc(v)>35)m="That's long for a main idea. Try to say it in one sentence.";
+    if(m)return setMsg("mainm",m);d.mainDone=true;return render();}
+  if(act==="editMain"){d.mainDone=false;return render();}
+  if(act==="home")return home();
+  if(act==="copy"){const w=k=>(d.w[k]||"").trim();const main=mode==="practice"?w("main"):d.main.trim();
+    const txt=`${cur.title} (${MODES[mode].name} mode)\n\nMain idea: ${main}\n\n${[w("beg"),w("mid"),w("end"),w("conc")].filter(Boolean).join(" ")}`;
+    const m=$("copied");try{navigator.clipboard.writeText(txt).then(()=>m.textContent="Copied!",()=>m.textContent="Copy didn't work. Select the text and copy it instead.")}catch(err){m.textContent="Copy didn't work. Select the text and copy it instead."}}
+});
+document.addEventListener("input",e=>{
+  const t=e.target;if(!cur)return;const d=st(cur.id);
+  if(t.dataset.ev!==undefined){d.ev[+t.dataset.ev]=t.value;setMsg("evm-"+t.dataset.ev,"");save();return;}
+  if(t.dataset.main){d.main=t.value;setMsg("mainm","");save();return;}
+  if(t.dataset.w){d.w[t.dataset.w]=t.value;save();const ok=wrote(d);$("toFinish").disabled=!ok;
+    if(mode==="practice")$("wnote").textContent=ok?"Nice work! Your writing saves automatically on this device.":"Fill in all five boxes to go on. Your writing saves automatically on this device.";
+    else $("reqs").innerHTML=reqHTML(d);steps(d);}
+});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset.chk===undefined||!cur)return;const d=st(cur.id);d.checks[+t.dataset.chk]=t.checked;render();});
+home();
+}
+</script>
+</body>
+</html>

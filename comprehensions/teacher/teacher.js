@@ -10,8 +10,12 @@ import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
-import { gradeSubmission, applyWrittenScore } from "./grade.js?v=1";
-import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, recommend, workingGrade, MIN_MARKS } from "../skills.js?v=1";
+import { gradeSubmission, applyWrittenScore, RESULT_SCHEMA } from "./grade.js?v=1";
+import {
+  loadCatalog, coverUrl, skillStats, levelOf, familyOf, recommend, workingGrade, gradeAdvice, startingCheck,
+  pointKind, passageGrams, copiedShare, num, HABITS, COPIED_AT, MIN_MARKS, SOLID_MARKS, WINDOW_MARKS,
+} from "../skills.js?v=2";
+import { SKILL_MODULES } from "../modules/list.js?v=1";
 
 const STUDENT_URL = "https://tutorwise.ca/comprehensions/";
 const app = document.getElementById("app");
@@ -74,7 +78,13 @@ const S = {
   student: null,          // key id of the open student profile
   assign: null,           // "Add readings" filters for the open profile
   libGrade: null,
+  stuView: "cards",       // Students tab: "cards" or "matrix"
+  mxOpen: new Set(),      // skill groups opened in a student's matrix
+  startGrade: null,       // grade picked in the starting-check card
+  jump: null,             // part of the profile to scroll to after a redraw
+  profileSig: "",         // the open student's readings and switches, as last drawn
   progress: new Map(),   // progress doc id -> live progress
+  work: new Map(),        // moduleWork doc id -> a student's work in a skill module
   liveOpen: null,         // progress doc id expanded on the Live now tab
   tab: "live",
   filter: "tomark",
@@ -130,10 +140,26 @@ if (window.TW_DEMO) {
     ["BBBB", { studentId: "s2", studentName: "Sample Guided", username: "sample", modules: g5.slice(0, 3), active: true, mode: "guided" }],
     ["CCCC", { studentId: "s3", studentName: "New Learner", username: "newl", modules: g8.slice(0, 5), active: true, mode: "regular" }],
   ]);
-  const grades = window.TW_DEMO.demoGrades(S.catalog, g5.slice(0, 6), "s1");
+  const grades = [...window.TW_DEMO.demoGrades(S.catalog, g5.slice(0, 10), "s1"), ...window.TW_DEMO.demoGrades(S.catalog, g8.slice(0, 4), "s3", "n")];
   S.grades = new Map(grades.map((g) => [g.submission_id, g]));
-  S.subs = [...grades.map((g) => ({ submission_id: g.submission_id, module_id: g.module_id, student_id: "s1", student_name: "Demo Student", submitted_at: g.graded_at })),
-    { submission_id: "demo-x", module_id: g5[6], student_id: "s1", student_name: "Demo Student", submitted_at: "2026-11-20T10:00:00Z" }];
+  const who = { s1: "Demo Student", s3: "New Learner" };
+  S.subs = [...grades.map((g) => ({ submission_id: g.submission_id, module_id: g.module_id, student_id: g.student_id, student_name: who[g.student_id], submitted_at: g.graded_at })),
+    { submission_id: "demo-x", module_id: g5[10], student_id: "s1", student_name: "Demo Student", submitted_at: "2026-11-25T10:00:00Z" }];
+  const dm = S.catalog.byId.get(g5[10]);
+  const point = (n) => ({ id: `c${n + 1}`, marks: 1, criterion: n === 0 ? "States the idea (accept: any wording that shows it)" : "Gives one detail from the passage that supports it" });
+  S.answerKeys.set(dm.id, { module_id: dm.id, resource_id: dm.rid, total_marks: dm.marks,
+    passage_paragraphs: [{ n: 1, text: "This is a made-up passage for the preview. The fox waited by the frozen river until the moon came up over the hill." }, { n: 2, text: "Nothing on this page comes from a real reading or a real student." }],
+    questions: dm.q.map((q) => (q[2] === "mc"
+      ? { question_id: q[0], number: q[1], type: "multiple_choice", marks: q[3], text: "A made-up multiple-choice question.", correct_option: "b", options: ["a", "b", "c", "d"].map((o) => ({ key: o, text: `Choice ${o}` })) }
+      : { question_id: q[0], number: q[1], type: "short_answer", marks: q[3], text: "A made-up written question.", model_answer: "A made-up model answer.",
+          ...(q[3] <= 3 ? { marking_criteria: Array.from({ length: q[3] }, (_, n) => point(n)) } : { rubric_levels: Array.from({ length: q[3] + 1 }, (_, n) => ({ score: n, descriptor: `What an answer worth ${n} looks like.` })) }) })) });
+  Object.assign(S.subs.find((x) => x.submission_id === "demo-x"), { schema: "tutorwise.submission/1", resource_id: dm.rid,
+    answers: dm.q.map((q, j) => ({ question_id: q[0], answer: q[2] === "mc" ? "b" : j % 2 ? "The fox waited by the frozen river until the moon came up over the hill." : "It shows the animal was patient, because it stayed in one place for a long time." })) });
+  S.progress = new Map([["demo__" + g5[12], { student_id: "s1", student_name: "Demo Student", kind: "regular", module_id: g5[12], title: S.catalog.byId.get(g5[12]).title,
+    answered: 3, total: S.catalog.byId.get(g5[12]).q.length, done: false, updated_at: { toMillis: () => Date.now() - 26 * 3600 * 1000 },
+    answers: Object.fromEntries(S.catalog.byId.get(g5[12]).q.slice(0, 4).map((q, j) => [q[0], j === 3 ? "" : q[2] === "mc" ? "c" : "A made-up unfinished answer."])) }]]);
+  S.keys.get("AAAA").skillModules = ["mainidea"];
+  S.work = new Map([["demo__mainidea", { student_id: "s1", student_name: "Demo Student", module: "mainidea", progress: 33, label: "3 of 9 story rounds finished", updated_at: { toMillis: () => Date.now() - 3 * 3600 * 1000 } }]]);
   S.loaded = { keys: true, subs: true, grades: true, modules: false };
   S.tab = "students";
   loadModules();
@@ -174,6 +200,9 @@ function startData() {
   unsubs.push(onSnapshot(collection(db, "progress"), (snap) => {
     S.progress = new Map(snap.docs.map((d) => [d.id, d.data()])); render("progress");
   }, (e) => console.warn("live progress", e.code || e)));
+  unsubs.push(onSnapshot(collection(db, "moduleWork"), (snap) => {
+    S.work = new Map(snap.docs.map((d) => [d.id, d.data()])); render("work");
+  }, (e) => console.warn("module work", e.code || e)));
   unsubs.push(onSnapshot(collection(db, "grades"), (snap) => {
     S.grades = new Map(snap.docs.map((d) => [d.id, d.data()])); S.loaded.grades = true; render("grades");
   }, denied));
@@ -200,6 +229,7 @@ function fullModule(id) {
 function statusOf(sub) {
   const g = S.grades.get(sub.submission_id);
   if (!g) return { label: "Not marked", cls: "st-new", todo: true };
+  if (g.status === "returned") return { label: "Sent back", cls: "st-off", todo: false };
   if (g.status !== "complete") return { label: `${g.marks_awarded}/${g.total_marks} · ${g.marks_pending} to mark`, cls: "st-part", todo: true };
   return { label: `${g.marks_awarded}/${g.total_marks} · ${g.percent}%`, cls: "st-done", todo: false };
 }
@@ -208,7 +238,7 @@ function renderTabs() {
   const toMark = S.subs.filter((s) => statusOf(s).todo).length;
   const current = [...S.keys.values()].filter((k) => !k.replacedBy);
   const tab = (id, label, badge) => h("button", { type: "button", class: "tab", "aria-current": S.tab === id ? "page" : null,
-    onclick: () => { S.tab = id; S.open = null; S.editing = null; S.student = null; S.assign = null; render(); } },
+    onclick: () => { S.tab = id; S.open = null; S.editing = null; S.student = null; S.assign = null; S.startGrade = null; render(); } },
     label, badge ? h("span", { class: "badge" }, badge) : null);
   tabsEl.replaceChildren(h("div", { class: "tabs-inner" },
     tab("live", "Live now", activeNow() || null),
@@ -225,7 +255,7 @@ function render(cause = null) {
   if (!Object.values(S.loaded).every(Boolean)) return;
   renderTabs();
   if (S.tab === "live") return renderLive();
-  if (cause === "progress") return;
+  if (cause === "progress" || cause === "work") return;
   if (S.tab === "handins") {
     if (S.open) {
       if (cause && S.markView === S.open) return; // marking in progress: leave it alone
@@ -238,7 +268,11 @@ function render(cause = null) {
   }
   S.markView = null;
   if (S.tab === "students") {
-    if (cause && S.student) return; // a profile is open: don't redraw under the tutor's hands
+    // A profile is open: live updates don't redraw it under the tutor's hands,
+    // unless this student's own record changed (a reading was assigned or
+    // removed, or a switch was flipped). Without that, Assign and Remove saved
+    // but the page kept showing the old list.
+    if (cause && S.student && !(cause === "keys" && profileSig(S.student) !== S.profileSig)) return;
     return renderStudents();
   }
   return renderReadings();
@@ -273,7 +307,7 @@ function liveStatus(p) {
 
 function renderLive() {
   const rows = [...S.progress.entries()]
-    .filter(([, p]) => msAgo(p) < 7 * 24 * 3600 * 1000)
+    .filter(([id, p]) => msAgo(p) < 7 * 24 * 3600 * 1000 || id === S.liveOpen)
     .sort((a, b) => msAgo(a[1]) - msAgo(b[1]));
   app.replaceChildren(h("section", { class: "panel" },
     h("div", { class: "panel-head" }, h("h1", {}, "Live now"),
@@ -307,7 +341,7 @@ function liveDetail(p) {
   const findQ = (qid) => mod?.questions?.find((x) => x.question_id === qid);
   const label = (qid) => { const q = findQ(qid); return q ? `${q.number}. ${q.text}` : qid; };
   const shown = (qid, a) => { const o = findQ(qid)?.options?.find((x) => x.key === a); return o ? `${a}. ${o.text}` : a; };
-  const ans = Object.entries(p.answers || {});
+  const ans = Object.entries(p.answers || {}).filter(([, a]) => String(a ?? "").trim()); // cleared answers are stored as blank
   const ev = p.events || [];
   return h("div", { class: "live-detail" },
     h("h2", {}, p.kind === "guided" ? "Written answers so far" : "Answers so far"),
@@ -373,13 +407,28 @@ async function renderMarking(id) {
   }
 
   // Start from saved marks, or auto-mark fresh (multiple choice + blanks).
-  const saved = S.grades.get(id);
+  const stored = S.grades.get(id);
+  const sentBack = stored && stored.status === "returned" ? stored.returned || {} : null;
+  const saved = sentBack ? null : stored; // a sent-back hand-in has no marks
   const base = saved || gradeSubmission(key, sub);
   const byQ = new Map(base.questions.map((q) => [q.question_id, q]));
-  const picks = new Map();   // question_id -> {score, note} chosen in this view
+  // question_id -> {score, note, ticks} chosen in this view. `ticks` is the set of
+  // marking points earned, or null when the mark was typed in without ticking.
+  const picks = new Map();
+  const pointsOf = (q) => q.marking_criteria || [];
+  // A full mark means every point; zero means none; anything between is unknown.
+  // The AI's ticked points when it gave them; otherwise all, none or unknown from the score.
+  const aiTicks = (q, sg) => (Array.isArray(sg.points) && pointsOf(q).length ? new Set(sg.points) : ticksFor(q, sg.score));
+  const ticksFor = (q, score) => (!pointsOf(q).length ? null : score === q.marks ? new Set(pointsOf(q).map((c) => c.id)) : score === 0 ? new Set() : null);
   for (const q of base.questions) {
-    if (q.type !== "multiple_choice" && q.status === "graded" && q.method !== "blank") picks.set(q.question_id, { score: q.score, note: q.reasoning || "" });
+    if (q.type === "multiple_choice" || q.status !== "graded" || q.method === "blank") continue;
+    const kq = key.questions.find((x) => x.question_id === q.question_id);
+    const ticks = kq && q.crit ? new Set(pointsOf(kq).filter((c) => q.crit[c.id]).map((c) => c.id)) : kq ? ticksFor(kq, q.score) : null;
+    picks.set(q.question_id, { score: q.score, note: q.reasoning || "", ticks, writing: q.writing || null });
   }
+  const aiWriting = new Map(); // question_id -> {level, note} from the AI, kept with the mark when saved
+  const grams = passageGrams(key.passage_paragraphs);
+  const copied = new Map(); // question_id -> share of the answer lifted from the passage
 
   const totalTop = h("strong", {});
   const totalBottom = h("strong", {});
@@ -433,36 +482,63 @@ async function renderMarking(id) {
     const aiLine = h("p", { class: "mq-ai", hidden: true });
     aiHooks.set(q.question_id, (sg) => {
       aiLine.hidden = false;
+      if (sg.writing) aiWriting.set(q.question_id, sg.writing);
       aiLine.replaceChildren(h("strong", {}, `AI suggests ${sg.score}/${q.marks}: `), sg.reason,
         picks.get(q.question_id)?.score !== sg.score
           ? h("button", { type: "button", class: "btn-mini", onclick: () => {
-              picks.set(q.question_id, { score: sg.score, note: note.value || `AI: ${sg.reason}` });
+              picks.set(q.question_id, { score: sg.score, note: note.value || `AI: ${sg.reason}`, ticks: aiTicks(q, sg) });
               note.value = picks.get(q.question_id).note; paint(); tally(); aiHooks.get(q.question_id)(sg);
             } }, "Use this")
-          : h("span", { class: "muted small" }, " (filled in; press Save marks to keep it)"));
+          : h("span", { class: "muted small" }, " (filled in; press Save marks to keep it)"),
+        // Writing is judged apart from the mark: it never changes the score.
+        sg.writing ? h("span", { class: "ai-writing" }, h("strong", {}, `Writing: level ${sg.writing.level} of 4. `), sg.writing.note,
+          h("button", { type: "button", class: "btn-mini", onclick: () => {
+            note.value = [note.value.trim(), `Writing: ${sg.writing.note}`].filter(Boolean).join(" ");
+            const p = picks.get(q.question_id); if (p) p.note = note.value;
+          } }, "Add to comment")) : null);
     });
+    // One tick box per marking point (each is worth one mark). Ticking adds up
+    // the mark; pressing a number still works and ticks all or none.
+    const points = pointsOf(q);
+    const boxes = new Map(); // point id -> checkbox
+    const tickHint = h("p", { class: "small muted", hidden: true }, "This mark was typed in. Tick the points that were earned to record which ones.");
+    const tickList = points.length ? h("ul", { class: "ticks", "aria-label": `Marking points for question ${q.number}` }, points.map((c) => {
+      const box = h("input", { type: "checkbox", onchange: () => {
+        const t = new Set([...boxes].filter(([, b]) => b.checked).map(([pid]) => pid));
+        picks.set(q.question_id, { score: points.filter((x) => t.has(x.id)).reduce((a, x) => a + x.marks, 0), note: note.value, ticks: t });
+        paint(); tally();
+      } });
+      boxes.set(c.id, box);
+      return h("li", {}, h("label", { class: "tick" }, box,
+        h("span", {}, c.criterion, pointKind(c.criterion) === "evidence" ? h("span", { class: "tag-ev", title: HABITS.evidence.what }, "evidence") : null)));
+    })) : null;
     function paint() {
       const p = picks.get(q.question_id);
       scoreBtns.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(p?.score === Number(b.dataset.s))));
+      for (const [pid, b] of boxes) b.checked = !!(p && p.ticks && p.ticks.has(pid));
+      tickHint.hidden = !(p && points.length && !p.ticks);
       card.classList.toggle("pending", !p && g.method !== "blank");
     }
     for (let s = 0; s <= q.marks; s++) {
       scoreBtns.append(h("button", { type: "button", role: "radio", "data-s": String(s), "aria-checked": "false",
-        onclick: () => { picks.set(q.question_id, { score: s, note: note.value }); paint(); tally(); } }, String(s)));
+        onclick: () => { picks.set(q.question_id, { score: s, note: note.value, ticks: ticksFor(q, s) }); paint(); tally(); } }, String(s)));
     }
     const blank = !String(answer ?? "").trim();
+    const share = blank ? null : copiedShare(answer, grams);
+    if (share != null) copied.set(q.question_id, share);
     const rubric = h("details", { class: "rubric", open: true },
       h("summary", {}, "Marking guide"),
-      q.marking_criteria?.length && h("ul", {}, q.marking_criteria.map((c) => h("li", {}, `${c.criterion} `, h("span", { class: "muted" }, `(${plural(c.marks, "mark")})`)))),
       q.rubric_levels?.length && h("ul", { class: "levels" }, [...q.rubric_levels].sort((a, b) => b.score - a.score).map((l) => h("li", {}, h("strong", {}, `${l.score}: `), l.descriptor))),
       q.grading_notes && h("p", { class: "small" }, h("strong", {}, "Notes: "), q.grading_notes),
       q.model_answer && h("p", { class: "small" }, h("strong", {}, "Model answer: "), q.model_answer),
       q.evidence_paragraphs?.length && h("p", { class: "small muted" }, `Evidence in paragraph ${q.evidence_paragraphs.join(", ")}`));
-    card.append(head,
+    card.append(...[head,
       h("p", { class: `mq-answer${blank ? " blank" : ""}` }, blank ? "No answer (0 marks unless you change it)" : answer),
+      share != null && share >= COPIED_AT ? h("p", { class: "mq-copied" }, `Mostly copied from the passage (${Math.round(share * 100)}% of the words).`) : null,
       aiLine,
+      tickList, tickHint,
       h("div", { class: "mq-mark" }, h("span", { class: "small muted" }, "Mark:"), scoreBtns, note),
-      rubric);
+      rubric].filter(Boolean));
     card.addEventListener("ai-refresh", paint);
     paint();
     return card;
@@ -477,7 +553,10 @@ async function renderMarking(id) {
       let filled = 0;
       for (const sg of data.suggestions || []) {
         if (!aiHooks.has(sg.question_id)) continue;
-        if (!picks.has(sg.question_id)) { picks.set(sg.question_id, { score: sg.score, note: `AI: ${sg.reason}` }); filled++; }
+        if (!picks.has(sg.question_id)) {
+          const kq = key.questions.find((x) => x.question_id === sg.question_id);
+          picks.set(sg.question_id, { score: sg.score, note: `AI: ${sg.reason}`, ticks: kq ? aiTicks(kq, sg) : null }); filled++;
+        }
         aiHooks.get(sg.question_id)(sg);
       }
       cards.forEach((c) => c.dispatchEvent(new Event("ai-refresh")));
@@ -485,6 +564,8 @@ async function renderMarking(id) {
       aiMsg.textContent = filled
         ? `Filled in ${plural(filled, "suggestion")}. Check each one, change any you disagree with, then press Save marks.`
         : "Suggestions are shown under each answer. Nothing was saved.";
+      aiSummary.hidden = !data.writing_summary;
+      aiSummary.replaceChildren(h("strong", {}, "Writing overall (AI): "), data.writing_summary || "");
     } catch (e) {
       console.error(e);
       const m = String(e.message || "");
@@ -498,16 +579,47 @@ async function renderMarking(id) {
     aiBtn.disabled = false;
   } }, "Suggest marks with AI");
 
+  const aiSummary = h("p", { class: "mq-ai", hidden: true });
+
+  // Send the hand-in back so the student can work on it again. Their answers
+  // return to them as a draft; this attempt stays here for comparison.
+  const backNote = h("input", { type: "text", class: "mq-note", maxlength: "500", placeholder: "Note for the student (optional): what to fix", "aria-label": "Note for the student" });
+  const backMsg = h("span", { class: "save-msg", role: "status" });
+  const backBtn = h("button", { type: "button", class: "btn-secondary", onclick: async () => {
+    if (saved && !confirm("This hand-in already has saved marks. Sending it back removes them. Go on?")) return;
+    backBtn.disabled = true; backMsg.textContent = "Sending back…";
+    const now = new Date().toISOString();
+    // No questions are stored: the student can read this record, so it must not carry the marking guide.
+    const record = { schema: RESULT_SCHEMA, status: "returned", released: true, questions: [],
+      module_id: sub.module_id, resource_id: sub.resource_id ?? null, submission_id: id, graded_at: now,
+      returned: { note: backNote.value.trim(), at: now }, student_name: sub.student_name, student_id: sub.student_id };
+    try {
+      if (window.TW_DEMO) S.grades.set(id, record); // preview: nothing is saved
+      else await setDoc(doc(db, "grades", id), { ...record, marked_by: S.user.email, marked_at: serverTimestamp() });
+      S.open = null; render();
+    } catch (e) { console.error(e); backBtn.disabled = false; backMsg.textContent = "Couldn't send it back. Check your connection and try again."; }
+  } }, "Send back to work on again");
+
   const saveBtn = h("button", { type: "button", class: "btn-primary", onclick: async () => {
     saveBtn.disabled = true; saveMsg.textContent = "Saving…";
     try {
       let result = gradeSubmission(key, sub); // fresh base, then apply every written mark
       for (const [qid, p] of picks) result = applyWrittenScore(result, key, qid, p.score, { method: "teacher", reasoning: p.note || null });
-      await setDoc(doc(db, "grades", id), {
-        ...result, student_name: sub.student_name, student_id: sub.student_id,
-        released: result.status === "complete", // the student sees marks only when marking is finished
-        marked_by: S.user.email, marked_at: serverTimestamp(),
-      });
+      // Which marking points were earned, and how much of the answer was copied
+      // from the passage: both feed "How the student answers" on the profile.
+      result = { ...result, questions: result.questions.map((rq) => {
+        const p = picks.get(rq.question_id), kq = key.questions.find((x) => x.question_id === rq.question_id);
+        const extra = {};
+        if (p && p.ticks && kq) extra.crit = Object.fromEntries(pointsOf(kq).map((c) => [c.id, p.ticks.has(c.id)]));
+        if (copied.has(rq.question_id)) extra.copied = copied.get(rq.question_id);
+        const w = aiWriting.get(rq.question_id) || (p && p.writing); // the AI's writing level, when it was asked
+        if (w && p) extra.writing = { level: w.level, note: w.note };
+        return Object.keys(extra).length ? { ...rq, ...extra } : rq;
+      }) };
+      const record = { ...result, student_name: sub.student_name, student_id: sub.student_id,
+        released: result.status === "complete" }; // the student sees marks only when marking is finished
+      if (window.TW_DEMO) S.grades.set(id, record); // preview: nothing is saved
+      else await setDoc(doc(db, "grades", id), { ...record, marked_by: S.user.email, marked_at: serverTimestamp() });
       saveMsg.textContent = result.status === "complete" ? "Saved. The student can now see this mark." : "Saved. Some answers still need a mark.";
     } catch (e) { console.error(e); saveMsg.textContent = "Couldn't save. Check your connection and try again."; }
     saveBtn.disabled = false;
@@ -521,11 +633,107 @@ async function renderMarking(id) {
         h("p", { class: "muted" }, `${moduleTitle(sub.module_id)} · handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`)),
       h("p", { class: "total-line" }, totalTop)),
     passage,
+    key.questions.some((q) => pointsOf(q).length) ? h("p", { class: "muted small" }, "Tick each marking point the answer earns and the mark adds up by itself. Pressing a number still works: the top number ticks every point and 0 ticks none.") : null,
+    sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `, with the note: "${sentBack.note}"` : ""}. It is waiting for them to hand in again. You can still mark this attempt if you want to.`) : null,
+    h("div", { class: "ai-bar" }, backBtn, backNote, backMsg,
+      h("p", { class: "small muted" }, "Use this when the work is not ready to be marked. The reading goes back on the student's list as \"Try again\" with their answers filled in and your note at the top. This attempt stays in Hand-ins.")),
     hasWritten ? h("div", { class: "ai-bar" }, aiBtn, aiMsg,
-      h("p", { class: "small muted" }, "The AI only suggests. Nothing counts until you press Save marks. Only the answers and the marking guide are sent, never the student's name.")) : null,
+      h("p", { class: "small muted" }, "The AI only suggests. Nothing counts until you press Save marks. It marks the reading against your marking guide and comments on the writing separately. Only the answers and the marking guide are sent, never the student's name.")) : null,
+    aiSummary,
     cards,
     h("div", { class: "save-bar" }, totalBottom, saveMsg, saveBtn)));
   tally();
+}
+
+// ---------- skill matrix ------------------------------------------------------
+// One row per skill group, one column per marked reading (oldest first), then
+// the level now, the trend and how much evidence there is. See ../skills.js.
+const fmtDay = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-CA", { month: "short", day: "numeric" }); };
+const gradesText = (gs) => (!gs || !gs.length ? "" : gs.length === 1 ? `Grade ${gs[0]}` : `Grades ${gs[0]}–${gs[gs.length - 1]}`);
+
+// A reading's share of marks on one skill: coloured, with the marks on hover.
+function pctCell(c) {
+  if (!c || !c.possible) return h("td", { class: "mx-cell empty" });
+  const p = Math.round((100 * c.earned) / c.possible);
+  return h("td", { class: `mx-cell lv-${levelOf(p).key}`, title: `${num(c.earned)} of ${num(c.possible)} marks` }, `${p}%`);
+}
+// The level now. Nothing before MIN_MARKS; "early" (outlined) before SOLID_MARKS.
+function levelCell(s, unit = "marks") {
+  if (!s) return h("td", { class: "mx-cell empty" });
+  if (!s.enough) return h("td", { class: "mx-cell thin", title: `Only ${num(s.possible)} ${unit} so far. A level shows after ${MIN_MARKS}.` }, "…");
+  return h("td", { class: `mx-cell now lv-${levelOf(s.pct).key}${s.solid ? "" : " early"}`,
+    title: `${levelOf(s.pct).label}${s.solid ? "" : ` (early: under ${SOLID_MARKS} ${unit})`} · ${num(s.recent.earned)} of ${num(s.recent.possible)} on the most recent ${unit}` }, `${s.pct}%`);
+}
+function trendCell(s) {
+  if (!s || !s.trend) return h("td", { class: "mx-trend" });
+  const t = { up: ["▲", "tr-up", `up from ${s.before}%`], down: ["▼", "tr-down", `down from ${s.before}%`], steady: ["●", "tr-flat", "steady"] }[s.trend];
+  return h("td", { class: `mx-trend ${t[1]}` }, h("span", { "aria-hidden": "true" }, t[0]), ` ${t[2]}`);
+}
+const evidenceText = (s, unit = "mark") => (!s ? "" : `${num(s.possible)} ${unit}${s.possible === 1 ? "" : "s"} · ${plural(s.readings, "reading")}${s.grades.length ? ` · ${gradesText(s.grades)}` : ""}`);
+const matrixKey = () => h("p", { class: "muted small" },
+  `How to read it: each coloured box is the share of marks earned on that skill in that reading (green 80% or more, yellow 60 to 79%, red under 60%). "Now" uses the most recent ${WINDOW_MARKS} marks on the skill (the last 5 readings for the whole reading), so old work drops out as the student improves; the arrow compares those with the marks before. A level shows after ${MIN_MARKS} marks and has a dotted edge until ${SOLID_MARKS}. When a question is tagged with a second skill, that skill gets half the marks.`);
+
+function matrixCard(d) {
+  const cat = S.catalog, st = d.stats, fams = Object.keys(cat.families);
+  if (!st.rows.length) return h("section", { class: "card" }, h("h2", {}, "Skill matrix"), h("p", { class: "muted" }, "No marked readings yet. The matrix fills in as you mark."));
+  const cols = st.rows.map((r) => {
+    const title = r.m ? r.m.title : r.g.module_id;
+    return h("th", { class: "mx-colh" }, h("button", { type: "button", class: "mx-col",
+      title: `${title}${r.grade ? ` · Grade ${r.grade}` : ""} · ${fmtDay(r.when)} · ${r.earned}/${r.possible}. Open the marking.`,
+      onclick: () => { S.tab = "handins"; S.open = r.g.submission_id; S.student = null; render(); } }, title));
+  });
+  const line = (label, s, kind, key, cls = "", unit = "mark") => h("tr", { class: cls },
+    h("th", { class: "mx-name", scope: "row" }, label),
+    st.rows.map((r) => pctCell(r[kind].get(key))),
+    levelCell(s, `${unit}s`), trendCell(s), h("td", { class: "mx-ev" }, evidenceText(s, unit), s && !s.enough ? " · not enough yet" : ""));
+  const body = [h("tr", { class: "mx-total" },
+    h("th", { class: "mx-name", scope: "row" }, "Whole reading"),
+    st.rows.map((r) => pctCell(r)),
+    h("td", { class: `mx-cell now lv-${levelOf(st.whole.pct).key}`, title: `The last ${plural(st.whole.n, "reading")}` }, `${st.whole.pct}%`), trendCell(st.whole),
+    h("td", { class: "mx-ev" }, `${st.overall.earned}/${st.overall.possible} marks · ${plural(st.readings, "reading")} · ${st.overall.pct}% over all of them`))];
+  for (const fam of fams) {
+    const f = st.families.get(fam);
+    const codes = Object.keys(cat.skills).filter((c) => familyOf(c) === fam && st.skills.has(c));
+    const open = S.mxOpen.has(fam);
+    body.push(line(codes.length
+      ? h("button", { type: "button", class: "mx-toggle", "aria-expanded": String(open), onclick: () => { open ? S.mxOpen.delete(fam) : S.mxOpen.add(fam); render(); } },
+          h("span", { "aria-hidden": "true" }, open ? "▾ " : "▸ "), cat.families[fam])
+      : h("span", { class: "muted" }, cat.families[fam], " · not tested yet"), f, "families", fam, "mx-fam-row"));
+    if (open) for (const c of codes) body.push(line(h("span", { title: cat.skills[c].what }, skillName(c)), st.skills.get(c), "skills", c, "mx-skill-row"));
+  }
+  body.push(h("tr", { class: "mx-sep" }, h("th", { class: "mx-name", scope: "row" }, "How the student answers"), h("td", { colspan: String(st.rows.length + 3) },
+    st.habits.size ? "" : "Fills in for readings marked with the tick boxes.")));
+  for (const k of ["idea", "evidence", "own", "writing"]) {
+    if (!st.habits.has(k)) continue;
+    body.push(line(h("span", { title: HABITS[k].what }, HABITS[k].name), st.habits.get(k), "habits", k, "mx-skill-row", k === "own" || k === "writing" ? "answer" : "mark"));
+  }
+  const allOpen = fams.every((f) => S.mxOpen.has(f));
+  return h("section", { class: "card" },
+    h("div", { class: "panel-head" }, h("h2", {}, "Skill matrix"),
+      h("button", { type: "button", class: "btn-mini", onclick: () => { S.mxOpen = allOpen ? new Set() : new Set(fams); render(); } }, allOpen ? "Show the 8 groups" : "Show all 23 skills")),
+    h("div", { class: "mx-wrap" }, h("table", { class: "mx" },
+      h("thead", {}, h("tr", {}, h("th", { class: "mx-name" }, "Skill group"), cols, h("th", {}, "Now"), h("th", {}, "Trend"), h("th", {}, "Evidence"))),
+      h("tbody", {}, body))),
+    matrixKey());
+}
+
+// Every active student against the 8 skill groups: who needs what.
+function groupMatrix(rows) {
+  const cat = S.catalog, fams = Object.keys(cat.families);
+  const data = rows.filter(([, k]) => k.active).map(([id, k]) => ({ id, k, d: studentData(k) }));
+  if (!data.length) return h("p", { class: "empty" }, "No active students.");
+  const open = (id) => { S.student = id; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0); };
+  return [h("div", { class: "mx-wrap" }, h("table", { class: "mx group" },
+    h("thead", {}, h("tr", {}, h("th", { class: "mx-name" }, "Student"), h("th", {}, "Marked"), h("th", {}, "Average"),
+      fams.map((f) => h("th", { class: "mx-famh" }, cat.families[f])),
+      h("th", { class: "mx-famh" }, HABITS.evidence.name), h("th", { class: "mx-famh" }, HABITS.own.name))),
+    h("tbody", {}, data.map(({ id, k, d }) => h("tr", { class: "clickable", tabindex: "0", onclick: () => open(id), onkeydown: (e) => { if (e.key === "Enter") open(id); } },
+      h("th", { class: "mx-name", scope: "row" }, k.studentName, h("span", { class: "muted small" }, d.grade ? ` · Grade ${d.grade}` : "")),
+      h("td", {}, String(d.stats.readings)),
+      h("td", {}, d.stats.overall.pct == null ? "–" : `${d.stats.overall.pct}%`),
+      fams.map((f) => levelCell(d.stats.families.get(f))),
+      levelCell(d.stats.habits.get("evidence")), levelCell(d.stats.habits.get("own"), "answers")))))),
+    h("p", { class: "muted small" }, `Each box is the student's level now on that skill group (their most recent ${WINDOW_MARKS} marks). "…" means fewer than ${MIN_MARKS} marks so far; blank means not tested yet. A dotted edge means under ${SOLID_MARKS} marks. Tap a student to open their own matrix.`)];
 }
 
 // ---------- students -------------------------------------------------------
@@ -539,18 +747,29 @@ function studentData(k) {
   const subs = S.subs.filter((s) => s.student_id === k.studentId);
   const latest = new Map(); // module_id -> newest grade
   for (const s of subs) {
-    const g = S.grades.get(s.submission_id);
-    if (!g) continue;
+    const saved = S.grades.get(s.submission_id);
+    if (!saved || saved.status === "returned") continue;
+    const g = { ...saved, when: s.submitted_at || saved.graded_at }; // levels follow the order the work was done in
     const old = latest.get(s.module_id);
     if (!old || String(g.graded_at || "") > String(old.graded_at || "")) latest.set(s.module_id, g);
   }
   const grades = [...latest.values()];
   const stats = skillStats(grades, S.catalog);
-  const handed = new Set(subs.map((s) => s.module_id));
+  const newest = new Map(); // reading -> newest hand-in
+  for (const s of subs) { const o = newest.get(s.module_id); if (!o || String(s.submitted_at || "") > String(o.submitted_at || "")) newest.set(s.module_id, s); }
+  const returned = new Set([...newest].filter(([, s]) => S.grades.get(s.submission_id)?.status === "returned").map(([mid]) => mid));
+  const handed = new Set(subs.map((s) => s.module_id).filter((mid) => !returned.has(mid)));
   const toMark = subs.filter((s) => statusOf(s).todo).length;
   const live = [...S.progress.values()].filter((p) => p.student_id === k.studentId).sort((a, b) => msAgo(a) - msAgo(b))[0];
+  // Unfinished work: readings started but not handed in. reading -> { pid, p, answered }
+  const working = new Map();
+  for (const [pid, p] of S.progress) {
+    if (p.student_id !== k.studentId || p.kind === "guided" || p.done || !p.module_id || handed.has(p.module_id)) continue;
+    const answered = Object.values(p.answers || {}).filter((a) => String(a ?? "").trim()).length;
+    if (answered) working.set(p.module_id, { pid, p, answered });
+  }
   const grade = workingGrade(S.catalog, k.modules || []);
-  return { subs, grades, latest, stats, handed, toMark, live, grade };
+  return { subs, grades, latest, stats, handed, toMark, live, grade, working, returned };
 }
 
 function weakest(stats, n = 2) {
@@ -561,6 +780,7 @@ function strongest(stats, n = 2) {
 }
 const skillName = (code) => S.catalog.skills[code]?.name || code;
 const lvPill = (pct, text) => h("span", { class: `pill lv-${levelOf(pct).key}` }, text ?? `${pct}%`);
+const trendNote = (s) => (s.trend === "up" ? h("span", { class: "tr-up small" }, ` ▲ up from ${s.before}%`) : s.trend === "down" ? h("span", { class: "tr-down small" }, ` ▼ down from ${s.before}%`) : null);
 
 function renderStudents() {
   if (S.student && S.keys.has(S.student)) return renderProfile(S.student);
@@ -568,13 +788,16 @@ function renderStudents() {
   const rows = currentKeys().sort((a, b) => Number(b[1].active) - Number(a[1].active) || a[1].studentName.localeCompare(b[1].studentName));
   app.replaceChildren(h("section", { class: "panel" },
     h("div", { class: "panel-head" }, h("h1", {}, "Students"),
-      h("p", { class: "muted" }, "Open a student to see their skills, what to give them next, and to add or remove readings.")),
-    rows.length
-      ? h("div", { class: "stu-grid" }, rows.map(([id, k]) => {
+      h("div", { class: "chips" }, [["cards", "Cards"], ["matrix", "Skill matrix"]].map(([v, label]) => h("button", { type: "button", class: "chip",
+        "aria-pressed": String(S.stuView === v), onclick: () => { S.stuView = v; render(); } }, label)))),
+    h("p", { class: "muted" }, "Open a student to see their skills, what to give them next, and to add or remove readings."),
+    !rows.length ? h("p", { class: "empty" }, "No students yet.")
+      : S.stuView === "matrix" ? groupMatrix(rows)
+      : h("div", { class: "stu-grid" }, rows.map(([id, k]) => {
           const d = studentData(k);
           const done = d.handed.size, total = (k.modules || []).length;
           const weak = weakest(d.stats, 1)[0];
-          return h("button", { type: "button", class: `stu-card${k.active ? "" : " off"}`, onclick: () => { S.student = id; S.assign = null; render(); } },
+          return h("button", { type: "button", class: `stu-card${k.active ? "" : " off"}`, onclick: () => { S.student = id; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0); } },
             h("span", { class: "stu-top" },
               h("span", { class: "avatar", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
               h("span", { class: "stu-name" }, k.studentName,
@@ -584,23 +807,62 @@ function renderStudents() {
             h("span", { class: "stu-nums" },
               h("span", {}, h("strong", {}, `${done}/${total}`), " readings done"),
               h("span", {}, h("strong", {}, d.stats.overall.pct == null ? "–" : `${d.stats.overall.pct}%`), " average"),
-              d.toMark ? h("span", { class: "status st-new" }, `${d.toMark} to mark`) : null),
+              d.toMark ? h("span", { class: "status st-new" }, `${d.toMark} to mark`) : null,
+              d.working.size ? h("span", { class: "status st-live" }, `${d.working.size} in progress`) : null),
             h("span", { class: "live-bar", "aria-hidden": "true" }, h("span", { style: `width:${total ? Math.round((100 * done) / total) : 0}%` })),
             h("span", { class: "stu-foot muted small" },
               weak ? ["Work on: ", h("strong", {}, skillName(weak[0])), ` (${weak[1].pct}%)`] : "Not enough marked work for skills yet",
               d.live ? ` · last active ${agoText(msAgo(d.live))}` : ""));
-        }))
-      : h("p", { class: "empty" }, "No students yet."),
+        })),
     h("p", { class: "muted small" }, "To add a new student, tell Claude their name and readings (you type their password yourself). Adding students from this page comes with the Firebase upgrade.")));
 }
 
+// What the open profile was drawn from; when it differs, the record has changed.
+const profileSig = (id) => { const k = S.keys.get(id); return k ? JSON.stringify([k.modules || [], k.mode || "", !!k.active, k.skillModules || []]) : ""; };
+
+// Skill modules ("My modules" on the student's page): give or take away, and how far along they are.
+function modulesCard(id, k, msg) {
+  const mine = new Set(k.skillModules || []);
+  const setTo = async (list) => {
+    if (window.TW_DEMO) { S.keys.set(id, { ...S.keys.get(id), skillModules: list }); return render("keys"); } // preview: nothing is saved
+    try { await updateDoc(doc(db, "accessKeys", id), { skillModules: list, updatedAt: serverTimestamp() }); }
+    catch (e) { console.error(e); msg.textContent = "Couldn't save. Check your connection and try again."; }
+  };
+  return h("section", { class: "card" },
+    h("h2", {}, "Modules"),
+    h("p", { class: "muted small" }, "Step-by-step skill lessons. Tick one to put it on the student's My modules page; untick to take it away. Their work is kept either way."),
+    h("ul", { class: "plain" }, SKILL_MODULES.map((m) => {
+      const found = [...S.work.entries()].find(([, w]) => w.student_id === k.studentId && w.module === m.id);
+      const w = found && found[1];
+      const when = w && w.updated_at && w.updated_at.toMillis ? agoText(Date.now() - w.updated_at.toMillis()) : "";
+      return h("li", { class: "mod-row" },
+        h("label", { class: "pick" }, h("input", { type: "checkbox", checked: mine.has(m.id),
+          onchange: (e) => setTo(SKILL_MODULES.map((x) => x.id).filter((x) => (x === m.id ? e.target.checked : mine.has(x)))) }),
+          h("span", {}, h("strong", {}, m.title), h("span", { class: "muted small" }, ` · ${m.level}`))),
+        w ? h("span", { class: "mod-prog" },
+              h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "lv-strong", style: `width:${Number(w.progress) || 0}%` })),
+              h("span", { class: "small" }, `${Number(w.progress) || 0}% done${w.label ? ` · ${w.label}` : ""}${when ? ` · last worked ${when}` : ""}`),
+              h("a", { class: "btn-mini", href: `modules/?m=${m.id}&view=${encodeURIComponent(found[0])}${window.TW_DEMO ? "&demo=1" : ""}`, target: "_blank", rel: "noopener" }, "See their work"))
+          : h("span", { class: "muted small" }, mine.has(m.id) ? "Not started" : "Not given"));
+    })));
+}
+
 async function saveModules(id, modules, msgEl) {
-  try { await updateDoc(doc(db, "accessKeys", id), { modules, updatedAt: serverTimestamp() }); }
+  modules = [...new Set(modules)];
+  // Preview: nothing is saved; redraw the way a live update from the database would.
+  if (window.TW_DEMO) { S.keys.set(id, { ...S.keys.get(id), modules }); return render("keys"); }
+  try {
+    // The database listener redraws the profile as soon as the change is made
+    // (see render); this is only a fallback in case that did not happen.
+    await updateDoc(doc(db, "accessKeys", id), { modules, updatedAt: serverTimestamp() });
+    if (S.student === id && profileSig(id) !== S.profileSig) render();
+  }
   catch (e) { console.error(e); if (msgEl) msgEl.textContent = "Couldn't save. Check your connection and try again."; }
 }
 
 function renderProfile(id) {
   const k = S.keys.get(id);
+  S.profileSig = profileSig(id);
   const d = studentData(k);
   const cat = S.catalog;
   const assigned = (k.modules || []).map((mid) => cat.byId.get(mid) || { id: mid, title: mid, grade: 0, q: [], marks: 0 });
@@ -635,32 +897,11 @@ function renderProfile(id) {
   const strong = strongest(d.stats, 3), weak = weakest(d.stats, 3).filter(([, s]) => s.pct < 80);
   const summary = h("div", { class: "two-col" },
     h("section", { class: "card tint-ok" }, h("h2", {}, "Strengths"),
-      strong.length ? h("ul", { class: "plain" }, strong.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c))))
+      strong.length ? h("ul", { class: "plain" }, strong.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c), trendNote(s))))
         : h("p", { class: "muted" }, d.stats.readings ? "No skill at 80% or above yet." : "Shows after the first marked reading.")),
     h("section", { class: "card tint-warn" }, h("h2", {}, "Work on next"),
-      weak.length ? h("ul", { class: "plain" }, weak.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c), h("span", { class: "muted small" }, ` · ${cat.skills[c]?.what || ""}`))))
+      weak.length ? h("ul", { class: "plain" }, weak.map(([c, s]) => h("li", {}, lvPill(s.pct), " ", skillName(c), trendNote(s), h("span", { class: "muted small" }, ` · ${cat.skills[c]?.what || ""}`))))
         : h("p", { class: "muted" }, d.stats.readings ? "Nothing below 80% with enough evidence." : "Shows after the first marked reading.")));
-
-  // --- every skill, with the evidence
-  const fams = Object.keys(cat.families);
-  const skillsCard = h("section", { class: "card" },
-    h("h2", {}, "Skills"),
-    h("p", { class: "muted small" }, `Each question is tagged with one skill. A skill's score is marks earned out of marks possible on its questions, across ${plural(d.stats.readings, "marked reading")}. A level shows once ${MIN_MARKS} marks have been attempted.`),
-    d.stats.readings ? h("div", { class: "table-wrap" }, h("table", { class: "list skills-table" },
-      h("thead", {}, h("tr", {}, ["Skill", "Score", "", "Evidence"].map((t) => h("th", {}, t)))),
-      h("tbody", {}, fams.flatMap((fam) => {
-        const codes = Object.keys(cat.skills).filter((c) => familyOf(c) === fam && d.stats.skills.has(c));
-        if (!codes.length) return [];
-        const f = d.stats.families.get(fam);
-        return [h("tr", { class: "fam-row" }, h("td", {}, h("strong", {}, cat.families[fam])), h("td", {}, f.enough ? lvPill(f.pct) : ""), h("td", {}), h("td", { class: "muted small" }, `${f.earned}/${f.possible} marks`)),
-          ...codes.map((c) => {
-            const s = d.stats.skills.get(c);
-            return h("tr", {}, h("td", { title: cat.skills[c].what }, skillName(c), h("span", { class: "muted small" }, ` ${c.replace("ENG-RC-", "")}`)),
-              h("td", {}, s.enough ? `${s.pct}%` : h("span", { class: "muted" }, "–")),
-              h("td", { class: "bar-cell" }, h("span", { class: "bar" }, h("span", { class: s.enough ? `lv-${levelOf(s.pct).key}` : "lv-none", style: `width:${s.enough ? s.pct : 0}%` }))),
-              h("td", { class: "muted small" }, `${s.earned}/${s.possible} marks · ${plural(s.n, "question")}${s.enough ? "" : " · not enough yet"}`));
-          })];
-      })))) : h("p", { class: "muted" }, "No marked readings yet."));
 
   // --- recommended next
   const recs = d.grade ? recommend(cat, { grade: d.grade, doneIds: [...d.handed], stats: d.stats, limit: 4 }) : [];
@@ -683,24 +924,68 @@ function renderProfile(id) {
 
   // --- assigned readings + add more
   const stOf = (mid) => (d.latest.has(mid) && d.latest.get(mid).status === "complete" ? "marked" : d.handed.has(mid) ? "handed" : "todo");
+  // --- is the grade right? (a suggestion from the marks; the tutor decides)
+  const adv = gradeAdvice(d.stats, cat, d.grade);
+  const advCard = adv && adv.dir !== "stay" ? h("section", { class: `card advice ${adv.dir}` },
+    h("h2", {}, adv.dir === "up" ? `Ready to try Grade ${adv.to}?` : `Grade ${d.grade} may be too hard right now`),
+    h("p", {}, `The last ${adv.n} Grade ${d.grade} readings average ${adv.pct}%. `, adv.dir === "up"
+      ? `That is 85% or more, so some Grade ${adv.to} readings are worth a try.`
+      : `That is under 50%, so some Grade ${adv.to} readings may rebuild confidence first.`),
+    h("div", { class: "row" },
+      h("button", { type: "button", class: "btn-mini", onclick: () => { A.grade = adv.to; A.picked.clear(); S.jump = "add"; render(); } }, `Show Grade ${adv.to} readings`),
+      h("span", { class: "muted small" }, "A suggestion from the marks. You decide."))) : null;
+
+  // --- starting check: three readings that together test (nearly) every skill group
+  const startGrades = Object.keys(cat.starts || {}).map(Number).sort((a, b) => a - b);
+  const sg = S.startGrade ?? (startGrades.includes(d.grade) ? d.grade : 5);
+  const sc = startingCheck(cat, sg);
+  const scMissing = sc.mods.filter((m) => !isAssigned.has(m.id));
+  const scBody = [
+    h("p", { class: "muted small" }, `Three Grade ${sg} readings that together test ${sc.families} of the 8 skill groups (${sc.marks} marks). Once they are marked, the skill matrix has a first picture of the student.`),
+    h("div", { class: "row filters" },
+      h("label", {}, "Grade ", h("select", { onchange: (e) => { S.startGrade = Number(e.target.value); render(); } },
+        startGrades.map((g) => h("option", { value: String(g), selected: g === sg }, `Grade ${g}`)))),
+      scMissing.length
+        ? h("button", { type: "button", class: "btn-primary", onclick: () => saveModules(id, [...(k.modules || []), ...scMissing.map((m) => m.id)], msg) },
+            scMissing.length === sc.mods.length ? "Assign these three" : `Assign the ${scMissing.length} not assigned yet`)
+        : h("span", { class: "status st-done" }, "All three are assigned")),
+    h("ul", { class: "plain" }, sc.mods.map((m) => {
+      const st = stOf(m.id), g = d.latest.get(m.id);
+      return h("li", {}, h("strong", {}, m.title), h("span", { class: "muted small" }, ` · ${cap(m.genre || m.type)} · ${m.marks} marks · `),
+        st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
+          : st === "handed" ? h("span", { class: "status st-new" }, "To mark")
+          : isAssigned.has(m.id) ? h("span", { class: "muted small" }, "assigned, not done") : h("span", { class: "muted small" }, "not assigned"));
+    }))];
+  const startCard = d.stats.readings < 3
+    ? h("section", { class: "card" }, h("h2", {}, "Starting check"), scBody)
+    : h("details", { class: "card start-more" }, h("summary", {}, "Starting check for a grade"), scBody);
+
   const assignedCard = h("section", { class: "card" },
     h("div", { class: "panel-head" }, h("h2", {}, `Assigned readings (${assigned.length})`),
-      assigned.some((m) => stOf(m.id) === "todo") ? h("button", { type: "button", class: "btn-mini", onclick: () => {
-        if (confirm(`Remove every reading ${k.studentName} has not started? Finished work stays.`)) saveModules(id, (k.modules || []).filter((mid) => stOf(mid) !== "todo"), msg);
+      assigned.some((m) => stOf(m.id) === "todo" && !d.working.has(m.id)) ? h("button", { type: "button", class: "btn-mini", onclick: () => {
+        if (confirm(`Remove every reading ${k.studentName} has not started? Readings in progress and finished work stay.`)) saveModules(id, (k.modules || []).filter((mid) => stOf(mid) !== "todo" || d.working.has(mid)), msg);
       } }, "Remove all not done") : null),
     assigned.length ? h("div", { class: "table-wrap tall" }, h("table", { class: "list" },
       h("thead", {}, h("tr", {}, ["Reading", "Grade", "Status", ""].map((t) => h("th", {}, t)))),
       h("tbody", {}, assigned.map((m) => {
         const st = stOf(m.id), g = d.latest.get(m.id);
         const sub = d.subs.find((s) => s.module_id === m.id);
+        const w = st === "todo" ? d.working.get(m.id) : null; // started, not handed in
         return h("tr", {},
           h("td", {}, m.title),
           h("td", {}, m.grade ? String(m.grade) : ""),
           h("td", {}, st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
-            : st === "handed" ? h("span", { class: "status st-new" }, "To mark") : h("span", { class: "muted" }, "Not done")),
+            : st === "handed" ? h("span", { class: "status st-new" }, "To mark")
+            : d.returned.has(m.id) && !w ? h("span", { class: "status st-off" }, "Sent back · not handed in again yet")
+            : w ? h("span", { class: "status st-live" }, `${d.returned.has(m.id) ? "Trying again" : "In progress"} · ${w.answered} of ${w.p.total || m.q.length} answered · ${agoText(msAgo(w.p))}`)
+            : h("span", { class: "muted" }, "Not done")),
           h("td", { class: "nowrap" },
-            sub ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "handins"; S.open = sub.submission_id; render(); } }, st === "marked" ? "View" : "Mark") : null,
-            st === "todo" ? h("button", { type: "button", class: "btn-mini", onclick: () => saveModules(id, (k.modules || []).filter((x) => x !== m.id), msg) }, "Remove") : null));
+            sub ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "handins"; S.open = sub.submission_id; render(); } }, st === "marked" ? "View" : st === "handed" ? "Mark" : "First try") : null,
+            st === "todo" && w ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "live"; S.liveOpen = w.pid; S.student = null; render(); window.scrollTo(0, 0); } }, "See answers") : null,
+            st === "todo" ? h("button", { type: "button", class: "btn-mini", onclick: () => {
+              if (w && !confirm(`${k.studentName} has started this reading (${w.answered} answered) and has not handed it in. Remove it anyway? They will no longer be able to open it.`)) return;
+              saveModules(id, (k.modules || []).filter((x) => x !== m.id), msg);
+            } }, "Remove") : null));
       })))) : h("p", { class: "muted" }, "Nothing assigned yet."));
 
   const grades = [...new Set(cat.modules.map((m) => m.grade))].sort((a, b) => a - b);
@@ -734,7 +1019,9 @@ function renderProfile(id) {
 
   app.replaceChildren(h("section", { class: "panel profile" },
     h("button", { type: "button", class: "btn-link back", onclick: () => { S.student = null; S.assign = null; render(); } }, "← All students"),
-    head, controls, summary, recCard, skillsCard, assignedCard, addCard));
+    head, controls, advCard, summary, d.stats.readings < 3 ? startCard : null, matrixCard(d), recCard, assignedCard, addCard, modulesCard(id, k, msg),
+    d.stats.readings < 3 ? null : startCard));
+  if (S.jump === "add") { S.jump = null; addCard.scrollIntoView({ block: "start" }); }
 }
 
 // ---------- readings -------------------------------------------------------
