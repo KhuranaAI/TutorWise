@@ -22,6 +22,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, s
 import { renderModule, h, showError } from "./player.js?v=4"; // bump with index.html
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS } from "./skills.js?v=2";
 import { mergeDrafts, hasAnswers } from "./drafts.js?v=1";
+import { shapeMarks } from "./marks.js?v=1";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
 
 const CFG = window.TUTORWISE_CONFIG;
@@ -140,45 +141,24 @@ async function openStudent() {
   render();
 }
 
-// Marks the tutor has finished, and what has been handed in (from any device).
+// Marks the tutor has finished, hand-ins, unfinished work and module work, from
+// any device. Each list is fetched under its own name and handed to
+// shapeMarks() (marks.js) by name, so the four can never be mixed up. A list
+// that cannot be read comes back empty.
 async function refreshMarks() {
   if (DEMO) return; // the preview has no database
   const mine = where("student_id", "==", student.studentId);
-  const [g, s, c, w] = await Promise.all([
-    // work in the skill modules ("My modules")
-    getDocs(query(collection(db, "moduleWork"), where("uid", "==", auth.currentUser.uid))).catch((e) => { console.warn("module work", e.code || e); return null; }),
-    getDocs(query(collection(db, "grades"), mine, where("released", "==", true))).catch((e) => { console.warn("marks", e.code || e); return null; }),
-    getDocs(query(collection(db, "submissions"), mine)).catch((e) => { console.warn("hand-ins", e.code || e); return null; }),
-    // unfinished work saved from any computer or browser profile
-    getDocs(query(collection(db, "progress"), where("uid", "==", auth.currentUser.uid))).catch((e) => { console.warn("unfinished work", e.code || e); return null; }),
-  ]);
-  student.work = new Map();
-  if (w) for (const d of w.docs) { const x = d.data(); student.work.set(x.module, x); }
-  student.cloud = new Map();
-  if (c) for (const d of c.docs) { const x = d.data(); if (x.kind === "regular" && x.module_id) student.cloud.set(x.module_id, x); }
-  student.grades = new Map();
-  const sentBack = new Map(); // hand-in id -> the tutor's "work on this again" record
-  if (g) for (const d of g.docs) {
-    const x = d.data(), old = student.grades.get(x.module_id);
-    if (x.status === "returned") { sentBack.set(x.submission_id, x); continue; }
-    if (!old || String(x.graded_at || "") > String(old.graded_at || "")) student.grades.set(x.module_id, x);
-  }
-  student.handed = new Set(handedLocal());
-  student.subs = new Map();
-  if (s) for (const d of s.docs) { const x = d.data(); student.handed.add(x.module_id); student.subs.set(x.submission_id, x); }
-  // Sent back by the tutor: when the newest hand-in for a reading was returned,
-  // the reading is "to do" again, with those answers to start from.
-  const newest = new Map();
-  for (const x of student.subs.values()) { const o = newest.get(x.module_id); if (!o || String(x.submitted_at || "") > String(o.submitted_at || "")) newest.set(x.module_id, x); }
-  student.returned = new Map();
-  for (const [mid, sub] of newest) {
-    const r = sentBack.get(sub.submission_id);
-    if (!r) continue;
-    student.returned.set(mid, { note: (r.returned && r.returned.note) || "", at: (r.returned && r.returned.at) || r.graded_at, sub });
-    student.handed.delete(mid); student.grades.delete(mid);
-  }
-  // Levels follow the order the work was done in, not the order it was marked in.
-  for (const x of student.grades.values()) x.when = student.subs.get(x.submission_id)?.submitted_at || x.graded_at;
+  const own = where("uid", "==", auth.currentUser.uid);
+  const list = (q, what) => getDocs(q).then((r) => r.docs.map((d) => d.data()))
+    .catch((e) => { console.warn(what, e.code || e); return []; });
+  const fetched = {
+    work: list(query(collection(db, "moduleWork"), own), "module work"),
+    grades: list(query(collection(db, "grades"), mine, where("released", "==", true)), "marks"),
+    subs: list(query(collection(db, "submissions"), mine), "hand-ins"),
+    cloud: list(query(collection(db, "progress"), own), "unfinished work"),
+  };
+  const [work, grades, subs, cloud] = await Promise.all([fetched.work, fetched.grades, fetched.subs, fetched.cloud]);
+  Object.assign(student, shapeMarks({ work, grades, subs, cloud, handedHere: handedLocal() }));
 }
 
 async function leave() {
@@ -587,20 +567,27 @@ function demoModule(m) {
 if (DEMO === "student") {
   const catalog = await loadCatalog();
   const ids = catalog.modules.filter((m) => m.grade === 5).slice(0, 14).map((m) => m.id);
-  student = { key: "DEMO", studentId: "demo", name: "Demo Student", ids, catalog, grades: new Map(), handed: new Set(ids.slice(0, 7)), subs: new Map(),
-    skillModules: ["essay", "mainidea", "osslt"], work: new Map([["mainidea", { module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }]]) };
+  student = { key: "DEMO", studentId: "demo", name: "Demo Student", ids, catalog, skillModules: ["essay", "mainidea", "osslt"] };
   if (location.hash === "#modules") V.tab = "modules";
-  for (const g of demoGrades(catalog, ids.slice(0, 7), "demo")) student.grades.set(g.module_id, g);
-  // One reading was sent back by the tutor, with the first try's answers.
-  const again = catalog.byId.get(ids[9]);
-  student.returned = new Map([[again.id, { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z",
-    sub: { started_at: "2026-11-29T15:00:00.000Z", submitted_at: "2026-11-29T15:30:00.000Z",
-      answers: again.q.map((q) => ({ question_id: q[0], answer: q[2] === "mc" ? "a" : "first try answer" })) } }]]);
-  // One reading has work "in the cloud" that this browser has never seen (as if done on another computer).
-  const away = catalog.byId.get(ids[8]);
-  student.cloud = new Map([[away.id, { kind: "regular", module_id: away.id, done: false, started_at: "2026-11-28T15:00:00.000Z",
-    updated_at: { toMillis: () => Date.parse("2026-11-28T15:20:00.000Z") },
-    answers: Object.fromEntries(away.q.slice(0, 3).map((q) => [q[0], q[2] === "mc" ? "c" : "An answer written on another computer."])) }]]);
+  // Made-up records, shaped like the database's, go through the same
+  // shapeMarks() a real sign-in uses.
+  const marked = demoGrades(catalog, ids.slice(0, 7), "demo");
+  const again = catalog.byId.get(ids[9]); // sent back by the tutor, with the first try's answers
+  const away = catalog.byId.get(ids[8]);  // work "in the cloud" this browser has never seen
+  Object.assign(student, shapeMarks({
+    work: [{ module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }],
+    grades: [...marked,
+      { submission_id: "demo-back", module_id: again.id, student_id: "demo", status: "returned", released: true, questions: [], graded_at: "2026-11-30T16:00:00.000Z",
+        returned: { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z" } }],
+    subs: [...marked.map((g, i) => ({ submission_id: g.submission_id, module_id: g.module_id, submitted_at: `2026-11-${10 + i}T09:00:00.000Z` })),
+      { submission_id: "demo-wait", module_id: ids[7], submitted_at: "2026-11-27T15:30:00.000Z" }, // handed in, not marked yet
+      { submission_id: "demo-back", module_id: again.id, started_at: "2026-11-29T15:00:00.000Z", submitted_at: "2026-11-29T15:30:00.000Z",
+        answers: again.q.map((q) => ({ question_id: q[0], answer: q[2] === "mc" ? "a" : "first try answer" })) }],
+    cloud: [{ kind: "regular", module_id: away.id, done: false, started_at: "2026-11-28T15:00:00.000Z",
+      updated_at: { toMillis: () => Date.parse("2026-11-28T15:20:00.000Z") },
+      answers: Object.fromEntries(away.q.slice(0, 3).map((q) => [q[0], q[2] === "mc" ? "c" : "An answer written on another computer."])) }],
+    handedHere: handedLocal(),
+  }));
   render();
 } else if (DEMO === "teacher") {
   window.TW_DEMO = { demoGrades };
