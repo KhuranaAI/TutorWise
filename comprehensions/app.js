@@ -120,7 +120,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=5");
+  await import("./teacher/teacher.js?v=6");
 }
 
 async function openStudent() {

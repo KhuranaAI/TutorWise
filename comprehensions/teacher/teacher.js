@@ -4,8 +4,9 @@
 // this page only shows what the rules allow. Readings are uploaded with the
 // admin tool (node tw.mjs upload ...); everything else happens here.
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged,
+  initializeAuth, inMemoryPersistence, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp, writeBatch,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -81,6 +82,7 @@ const S = {
   stuView: "cards",       // Students tab: "cards" or "matrix"
   mxOpen: new Set(),      // skill groups opened in a student's matrix
   startGrade: null,       // grade picked in the starting-check card
+  adding: null,           // the "Add a student" form while it is open: {name, username, grade, guided, start}
   jump: null,             // part of the profile to scroll to after a redraw
   profileSig: "",         // the open student's readings and switches, as last drawn
   progress: new Map(),   // progress doc id -> live progress
@@ -768,7 +770,7 @@ function studentData(k) {
     const answered = Object.values(p.answers || {}).filter((a) => String(a ?? "").trim()).length;
     if (answered) working.set(p.module_id, { pid, p, answered });
   }
-  const grade = workingGrade(S.catalog, k.modules || []);
+  const grade = k.grade || workingGrade(S.catalog, k.modules || []); // the grade the tutor set, or else the grade of most of their readings
   return { subs, grades, latest, stats, handed, toMark, live, grade, working, returned };
 }
 
@@ -814,11 +816,113 @@ function renderStudents() {
               weak ? ["Work on: ", h("strong", {}, skillName(weak[0])), ` (${weak[1].pct}%)`] : "Not enough marked work for skills yet",
               d.live ? ` · last active ${agoText(msAgo(d.live))}` : ""));
         })),
-    h("p", { class: "muted small" }, "To add a new student, tell Claude their name and readings (you type their password yourself). Adding students from this page comes with the Firebase upgrade.")));
+    S.adding ? addStudentCard() : h("p", {}, h("button", { type: "button", class: "btn-primary", onclick: () => { S.adding = { name: "", username: "", grade: 5, guided: false, start: true }; render(); } }, "Add a student"))));
 }
 
 // What the open profile was drawn from; when it differs, the record has changed.
-const profileSig = (id) => { const k = S.keys.get(id); return k ? JSON.stringify([k.modules || [], k.mode || "", !!k.active, k.skillModules || []]) : ""; };
+const profileSig = (id) => { const k = S.keys.get(id); return k ? JSON.stringify([k.modules || [], k.mode || "", !!k.active, k.skillModules || [], k.studentName, k.grade || 0]) : ""; };
+
+// ---------- add a student ----------------------------------------------------
+// The tutor types the name, a username and a password. This page then
+//   1. makes the sign-in account, on a second, throwaway connection so the
+//      tutor stays signed in (the username becomes <username>@students.tutorwise.ca;
+//      no email is ever sent);
+//   2. saves the student record and ties the new account to it, in one step.
+// The password goes straight to Google's sign-in service and is never stored here.
+const STUDENT_DOMAIN = "students.tutorwise.ca";
+const KEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function randomFrom(chars, n) { const a = new Uint32Array(n); crypto.getRandomValues(a); return [...a].map((x) => chars[x % chars.length]).join(""); }
+const newKeyId = () => [4, 4, 4].map((n) => randomFrom(KEY_CHARS, n)).join("-");
+const cleanUsername = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 30);
+
+function addStudentCard() {
+  const A = S.adding, cat = S.catalog;
+  const grades = [...new Set(cat.modules.map((m) => m.grade))].sort((a, b) => a - b);
+  const err = h("p", { class: "key-error", role: "alert" });
+  const name = h("input", { type: "text", id: "ns-name", maxlength: "80", autocomplete: "off", value: A.name,
+    oninput: (e) => { A.name = e.target.value; if (!A.typedUser) { A.username = cleanUsername(A.name.trim().split(/\s+/)[0]); user.value = A.username; } } });
+  const user = h("input", { type: "text", id: "ns-user", maxlength: "30", autocomplete: "off", autocapitalize: "none", spellcheck: "false", value: A.username,
+    oninput: (e) => { A.typedUser = true; A.username = cleanUsername(e.target.value); if (e.target.value !== A.username) e.target.value = A.username; } });
+  const pw1 = h("input", { type: "password", id: "ns-pw1", autocomplete: "new-password" });
+  const pw2 = h("input", { type: "password", id: "ns-pw2", autocomplete: "new-password" });
+  const grade = h("select", { id: "ns-grade", onchange: (e) => { A.grade = Number(e.target.value); } },
+    grades.map((g) => h("option", { value: String(g), selected: g === A.grade }, `Grade ${g}`)));
+  const btn = h("button", { type: "button", class: "btn-primary", onclick: async () => {
+    err.textContent = "";
+    const studentName = A.name.trim(), username = A.username;
+    if (!studentName) { err.textContent = "Type the student's name."; return name.focus(); }
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) { err.textContent = "The username needs 3 to 30 small letters or numbers, with no spaces."; return user.focus(); }
+    if ([...S.keys.values()].some((k) => k.username === username)) { err.textContent = "Another student already has that username."; return user.focus(); }
+    if (pw1.value.length < 6) { err.textContent = "The password needs at least 6 characters."; return pw1.focus(); }
+    if (pw1.value !== pw2.value) { err.textContent = "The two passwords don't match."; return pw2.focus(); }
+    const start = A.start ? startingCheck(cat, A.grade).mods.map((m) => m.id) : [];
+    const key = newKeyId();
+    const record = { studentId: randomFrom(KEY_CHARS.toLowerCase(), 16), studentName, modules: start, active: true, username,
+      mode: A.guided ? "guided" : "regular", grade: A.grade, skillModules: [], createdBy: S.user.email };
+    btn.disabled = true; btn.textContent = "Adding…";
+    try {
+      if (window.TW_DEMO) S.keys.set(key, record); // preview: nothing is saved and no account is made
+      else {
+        const second = initializeApp(fb, `add-student-${Date.now()}`);
+        let uid;
+        try {
+          const made = await createUserWithEmailAndPassword(initializeAuth(second, { persistence: inMemoryPersistence }), `${username}@${STUDENT_DOMAIN}`, pw1.value);
+          uid = made.user.uid;
+        } finally { deleteApp(second).catch(() => {}); }
+        const batch = writeBatch(db);
+        batch.set(doc(db, "accessKeys", key), { ...record, createdAt: serverTimestamp() });
+        batch.set(doc(db, "sessions", uid), { key, createdAt: serverTimestamp(), createdBy: S.user.email });
+        try { await batch.commit(); }
+        catch (e) { e.half = true; throw e; }
+      }
+      S.adding = null; S.student = key; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0);
+    } catch (e) {
+      console.error(e);
+      btn.disabled = false; btn.textContent = "Add student";
+      err.textContent = e.half ? `The sign-in for "${username}" was made, but the student record could not be saved. Don't try again with the same username: tell Claude, who can finish it.`
+        : e.code === "auth/email-already-in-use" ? "That username is already taken. Pick another one."
+        : e.code === "auth/weak-password" ? "That password is too easy to guess. Use at least 6 characters."
+        : e.code === "auth/operation-not-allowed" || e.code === "auth/admin-restricted-operation" ? "New sign-ins are switched off in Firebase (Authentication, Settings, User actions). Tell Claude."
+        : e.code === "auth/network-request-failed" ? "Couldn't connect. Check your internet and try again."
+        : "The student couldn't be added. Try again.";
+    }
+  } }, "Add student");
+  const field = (id, label, input, hint) => h("div", { class: "ns-field" }, h("label", { for: id }, label), input, hint ? h("span", { class: "muted small" }, hint) : null);
+  return h("section", { class: "card ns-card" },
+    h("h2", {}, "Add a student"),
+    h("div", { class: "ns-grid" },
+      field("ns-name", "Student's name", name),
+      field("ns-user", "Username", user, "What they type to sign in. Small letters and numbers."),
+      field("ns-pw1", "Password", pw1, "At least 6 characters. Only you and the student know it."),
+      field("ns-pw2", "Password again", pw2),
+      field("ns-grade", "Grade", grade, "The grade of readings to give them. You can change it later.")),
+    h("label", { class: "pick" }, h("input", { type: "checkbox", checked: A.start, onchange: (e) => { A.start = e.target.checked; } }),
+      h("span", {}, "Give them the three starting-check readings for that grade")),
+    h("label", { class: "pick" }, h("input", { type: "checkbox", checked: A.guided, onchange: (e) => { A.guided = e.target.checked; } }),
+      h("span", {}, "Guided mode (step-by-step page)")),
+    err,
+    h("div", { class: "row" }, btn, h("button", { type: "button", class: "btn-mini", onclick: () => { S.adding = null; render(); } }, "Cancel")));
+}
+
+// Name and grade on a student's page.
+function editCard(id, k, d, msg) {
+  const grades = [...new Set(S.catalog.modules.map((m) => m.grade))].sort((a, b) => a - b);
+  const name = h("input", { type: "text", id: "ed-name", maxlength: "80", value: k.studentName });
+  const grade = h("select", { id: "ed-grade" }, grades.map((g) => h("option", { value: String(g), selected: g === d.grade }, `Grade ${g}`)));
+  const save = h("button", { type: "button", class: "btn-mini", onclick: async () => {
+    const studentName = name.value.trim();
+    if (!studentName) { msg.textContent = "The name can't be empty."; return name.focus(); }
+    const change = { studentName, grade: Number(grade.value) };
+    if (window.TW_DEMO) { S.keys.set(id, { ...S.keys.get(id), ...change }); return render("keys"); } // preview: nothing is saved
+    try { await updateDoc(doc(db, "accessKeys", id), { ...change, updatedAt: serverTimestamp() }); msg.textContent = "Saved."; }
+    catch (e) { console.error(e); msg.textContent = "Couldn't save. Check your connection and try again."; }
+  } }, "Save");
+  return h("details", { class: "card start-more" },
+    h("summary", {}, "Edit name and grade"),
+    h("div", { class: "row filters" },
+      h("label", { for: "ed-name" }, "Name ", name), h("label", { for: "ed-grade" }, "Grade ", grade), save),
+    h("p", { class: "muted small" }, `The grade decides which readings are recommended and offered first. Username: ${k.username || "none yet"}. To change a username or a forgotten password, tell Claude; that needs the admin tool until the Firebase upgrade. Marks are changed by opening the hand-in and saving new marks.`));
+}
 
 // Skill modules ("My modules" on the student's page): give or take away, and how far along they are.
 function modulesCard(id, k, msg) {
@@ -1019,7 +1123,7 @@ function renderProfile(id) {
 
   app.replaceChildren(h("section", { class: "panel profile" },
     h("button", { type: "button", class: "btn-link back", onclick: () => { S.student = null; S.assign = null; render(); } }, "← All students"),
-    head, controls, advCard, summary, d.stats.readings < 3 ? startCard : null, matrixCard(d), recCard, assignedCard, addCard, modulesCard(id, k, msg),
+    head, controls, editCard(id, k, d, msg), advCard, summary, d.stats.readings < 3 ? startCard : null, matrixCard(d), recCard, assignedCard, addCard, modulesCard(id, k, msg),
     d.stats.readings < 3 ? null : startCard));
   if (S.jump === "add") { S.jump = null; addCard.scrollIntoView({ block: "start" }); }
 }
