@@ -10,6 +10,19 @@ export const filled = (answers) => Object.fromEntries(Object.entries(answers || 
 export const hasAnswers = (answers) => Object.keys(filled(answers)).length > 0;
 
 /**
+ * A reading the tutor sent back opens with the answers that were handed in,
+ * unless this browser holds a draft changed AFTER that hand-in (the student
+ * has already begun fixing it here). An older draft, left on a computer where
+ * the reading was started but not handed in, must not win.
+ *   mine = the draft on this device ({ answers, saved_at }) or null
+ *   sub  = the hand-in that was sent back ({ submitted_at })
+ */
+export function startFromHandIn(mine, sub) {
+  if (!mine || !hasAnswers(mine.answers)) return true;
+  return !(String(mine.saved_at || "") > String((sub && sub.submitted_at) || ""));
+}
+
+/**
  * mine  = the draft on this device: { name, answers, started_at, saved_at } or null
  * cloud = { answers, done, started_at, updatedMs } or null
  * Returns the draft to carry on from, or null when the cloud adds nothing.

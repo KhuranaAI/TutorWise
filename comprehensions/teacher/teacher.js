@@ -271,6 +271,10 @@ function render(cause = null) {
   }
   S.markView = null;
   if (S.tab === "students") {
+    // The "Add a student" form is open on the list: a live update must not
+    // redraw it. A redraw empties the password boxes and loses the form's own
+    // message, and the form's first save is itself a live update.
+    if (cause && S.adding && !S.student) return;
     // A profile is open: live updates don't redraw it under the tutor's hands,
     // unless this student's own record changed (a reading was assigned or
     // removed, or a switch was flipped). Without that, Assign and Remove saved
@@ -604,6 +608,8 @@ async function renderMarking(id) {
   } }, "Send back to work on again");
 
   const saveBtn = h("button", { type: "button", class: "btn-primary", onclick: async () => {
+    // The send-back and the marks are one record, so saving marks replaces the send-back.
+    if (sentBack && !confirm("This hand-in was sent back to the student. Saving marks now cancels that: they will see this mark and the reading will leave their to-do list. Go on?")) return;
     saveBtn.disabled = true; saveMsg.textContent = "Saving…";
     try {
       let result = gradeSubmission(key, sub); // fresh base, then apply every written mark
@@ -637,7 +643,7 @@ async function renderMarking(id) {
       h("p", { class: "total-line" }, totalTop)),
     passage,
     key.questions.some((q) => pointsOf(q).length) ? h("p", { class: "muted small" }, "Tick each marking point the answer earns and the mark adds up by itself. Pressing a number still works: the top number ticks every point and 0 ticks none.") : null,
-    sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `, with the note: "${sentBack.note}"` : ""}. It is waiting for them to hand in again. You can still mark this attempt if you want to.`) : null,
+    sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `, with the note: "${sentBack.note}"` : ""}. It is waiting for them to hand in again. Leave this attempt unmarked: saving marks here would cancel the send-back.`) : null,
     h("div", { class: "ai-bar" }, backBtn, backNote, backMsg,
       h("p", { class: "small muted" }, "Use this when the work is not ready to be marked. The reading goes back on the student's list as \"Try again\" with their answers filled in and your note at the top. This attempt stays in Hand-ins.")),
     hasWritten ? h("div", { class: "ai-bar" }, aiBtn, aiMsg,
@@ -800,7 +806,7 @@ function renderStudents() {
           const d = studentData(k);
           const done = d.handed.size, total = (k.modules || []).length;
           const weak = weakest(d.stats, 1)[0];
-          return h("button", { type: "button", class: `stu-card${k.active ? "" : " off"}`, onclick: () => { S.student = id; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0); } },
+          return h("button", { type: "button", class: `stu-card${k.active ? "" : " off"}`, onclick: () => { S.student = id; S.adding = null; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0); } },
             h("span", { class: "stu-top" },
               h("span", { class: "avatar", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
               h("span", { class: "stu-name" }, k.studentName,
@@ -913,11 +919,11 @@ function editCard(id, k, d, msg) {
   const grade = h("select", { id: "ed-grade" }, grades.map((g) => h("option", { value: String(g), selected: g === d.grade }, `Grade ${g}`)));
   const save = h("button", { type: "button", class: "btn-mini", onclick: async () => {
     const studentName = name.value.trim();
-    if (!studentName) { msg.textContent = "The name can't be empty."; return name.focus(); }
+    if (!studentName) { profileNote(id, "The name can't be empty."); return name.focus(); }
     const change = { studentName, grade: Number(grade.value) };
     if (window.TW_DEMO) { S.keys.set(id, { ...S.keys.get(id), ...change }); return render("keys"); } // preview: nothing is saved
-    try { await updateDoc(doc(db, "accessKeys", id), { ...change, updatedAt: serverTimestamp() }); msg.textContent = "Saved."; }
-    catch (e) { console.error(e); msg.textContent = "Couldn't save. Check your connection and try again."; }
+    try { await updateDoc(doc(db, "accessKeys", id), { ...change, updatedAt: serverTimestamp() }); profileNote(id, "Saved."); }
+    catch (e) { console.error(e); profileNote(id, saveFailText(e)); }
   } }, "Save");
   return h("details", { class: "card start-more" },
     h("summary", {}, "Edit name and grade"),
@@ -932,7 +938,7 @@ function modulesCard(id, k, msg) {
   const setTo = async (list) => {
     if (window.TW_DEMO) { S.keys.set(id, { ...S.keys.get(id), skillModules: list }); return render("keys"); } // preview: nothing is saved
     try { await updateDoc(doc(db, "accessKeys", id), { skillModules: list, updatedAt: serverTimestamp() }); }
-    catch (e) { console.error(e); msg.textContent = "Couldn't save. Check your connection and try again."; }
+    catch (e) { console.error(e); profileNote(id, saveFailText(e)); }
   };
   return h("section", { class: "card" },
     h("h2", {}, "Modules"),
@@ -953,6 +959,19 @@ function modulesCard(id, k, msg) {
     })));
 }
 
+// A message about a save on a student's page. It is kept in S as well as on
+// the page, because a live update can redraw the page between the click and the
+// database's answer, and a message written only to the old page would be lost.
+function profileNote(id, text) {
+  S.note = text ? { id, text, at: Date.now() } : null;
+  const el = document.querySelector(".profile-note");
+  if (el && S.student === id) el.textContent = text || "";
+}
+const noteFor = (id) => (S.note && S.note.id === id && Date.now() - S.note.at < 20000 ? S.note.text : "");
+const saveFailText = (e) => (e && e.code === "permission-denied"
+  ? "The database refused that change, so it was not saved. Tell Claude what you were changing."
+  : "Couldn't save. Check your connection and try again.");
+
 async function saveModules(id, modules, msgEl) {
   modules = [...new Set(modules)];
   // Preview: nothing is saved; redraw the way a live update from the database would.
@@ -963,7 +982,7 @@ async function saveModules(id, modules, msgEl) {
     await updateDoc(doc(db, "accessKeys", id), { modules, updatedAt: serverTimestamp() });
     if (S.student === id && profileSig(id) !== S.profileSig) render();
   }
-  catch (e) { console.error(e); if (msgEl) msgEl.textContent = "Couldn't save. Check your connection and try again."; }
+  catch (e) { console.error(e); profileNote(id, saveFailText(e)); }
 }
 
 function renderProfile(id) {
@@ -973,7 +992,7 @@ function renderProfile(id) {
   const cat = S.catalog;
   const assigned = (k.modules || []).map((mid) => cat.byId.get(mid) || { id: mid, title: mid, grade: 0, q: [], marks: 0 });
   const done = d.handed.size;
-  const msg = h("span", { class: "save-msg", role: "status" });
+  const msg = h("span", { class: "save-msg profile-note", role: "status" }, noteFor(id));
   S.assign = S.assign || { grade: d.grade || 5, skill: "", text: "", picked: new Set() };
   const A = S.assign;
 
@@ -992,11 +1011,11 @@ function renderProfile(id) {
   const controls = h("div", { class: "row" },
     h("label", { class: "pick" }, h("input", { type: "checkbox", checked: k.mode === "guided", onchange: async (e) => {
       try { await updateDoc(doc(db, "accessKeys", id), { mode: e.target.checked ? "guided" : "regular", updatedAt: serverTimestamp() }); }
-      catch (err) { console.error(err); msg.textContent = "Couldn't change the mode."; }
+      catch (err) { console.error(err); profileNote(id, saveFailText(err)); }
     } }), h("span", {}, "Guided mode (step-by-step page)")),
     h("label", { class: "pick" }, h("input", { type: "checkbox", checked: !!k.active, onchange: async (e) => {
       try { await updateDoc(doc(db, "accessKeys", id), { active: e.target.checked, updatedAt: serverTimestamp() }); }
-      catch (err) { console.error(err); msg.textContent = "Couldn't change access."; }
+      catch (err) { console.error(err); profileNote(id, saveFailText(err)); }
     } }), h("span", {}, "Can sign in")), msg);
 
   // --- strengths / needs work
@@ -1068,8 +1087,8 @@ function renderProfile(id) {
 
   const assignedCard = h("section", { class: "card" },
     h("div", { class: "panel-head" }, h("h2", {}, `Assigned readings (${assigned.length})`),
-      assigned.some((m) => stOf(m.id) === "todo" && !d.working.has(m.id)) ? h("button", { type: "button", class: "btn-mini", onclick: () => {
-        if (confirm(`Remove every reading ${k.studentName} has not started? Readings in progress and finished work stay.`)) saveModules(id, (k.modules || []).filter((mid) => stOf(mid) !== "todo" || d.working.has(mid)), msg);
+      assigned.some((m) => stOf(m.id) === "todo" && !d.working.has(m.id) && !d.returned.has(m.id)) ? h("button", { type: "button", class: "btn-mini", onclick: () => {
+        if (confirm(`Remove every reading ${k.studentName} has not started? Readings in progress, readings you sent back and finished work stay.`)) saveModules(id, (k.modules || []).filter((mid) => stOf(mid) !== "todo" || d.working.has(mid) || d.returned.has(mid)), msg);
       } }, "Remove all not done") : null),
     assigned.length ? h("div", { class: "table-wrap tall" }, h("table", { class: "list" },
       h("thead", {}, h("tr", {}, ["Reading", "Grade", "Status", ""].map((t) => h("th", {}, t)))),
@@ -1089,7 +1108,8 @@ function renderProfile(id) {
             sub ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "handins"; S.open = sub.submission_id; render(); } }, st === "marked" ? "View" : st === "handed" ? "Mark" : "First try") : null,
             st === "todo" && w ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.tab = "live"; S.liveOpen = w.pid; S.student = null; render(); window.scrollTo(0, 0); } }, "See answers") : null,
             st === "todo" ? h("button", { type: "button", class: "btn-mini", onclick: () => {
-              if (w && !confirm(`${k.studentName} has started this reading (${w.answered} answered) and has not handed it in. Remove it anyway? They will no longer be able to open it.`)) return;
+              if (d.returned.has(m.id) && !confirm(`You sent this reading back to ${k.studentName} to work on again. Remove it anyway? They will no longer be able to open it. Their first try stays in Hand-ins.`)) return;
+              if (w && !d.returned.has(m.id) && !confirm(`${k.studentName} has started this reading (${w.answered} answered) and has not handed it in. Remove it anyway? They will no longer be able to open it.`)) return;
               saveModules(id, (k.modules || []).filter((x) => x !== m.id), msg);
             } }, "Remove") : null));
       })))) : h("p", { class: "muted" }, "Nothing assigned yet."));

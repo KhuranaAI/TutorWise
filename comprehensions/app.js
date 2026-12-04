@@ -21,7 +21,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, s
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { renderModule, h, showError } from "./player.js?v=4"; // bump with index.html
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS } from "./skills.js?v=2";
-import { mergeDrafts, hasAnswers } from "./drafts.js?v=1";
+import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
 import { shapeMarks } from "./marks.js?v=1";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
 
@@ -121,7 +121,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=7");
+  await import("./teacher/teacher.js?v=8");
 }
 
 async function openStudent() {
@@ -439,8 +439,7 @@ async function openModule(m) {
       if (c && c.exists()) { student.cloud = student.cloud || new Map(); student.cloud.set(m.id, c.data()); }
     }
     const back = isReturned(m.id) ? student.returned.get(m.id) : null;
-    const mine = readDraft(m.id);
-    if (back && !(mine && hasAnswers(mine.answers))) {
+    if (back && startFromHandIn(readDraft(m.id), back.sub)) {
       const answers = Object.fromEntries((back.sub.answers || []).filter((a) => String(a.answer ?? "").trim()).map((a) => [a.question_id, a.answer]));
       local.set(draftKey(m.id), JSON.stringify({ name: student.name, answers, started_at: back.sub.started_at || new Date().toISOString() }));
       local.set(timeKey(m.id), back.at || back.sub.submitted_at || new Date().toISOString());
@@ -503,7 +502,9 @@ function liveProgress(m, state, done) {
     // Only the questions touched in this browser are sent, and the write is a
     // merge. So if the cloud copy could not be read when the reading opened,
     // saving from here can never wipe answers this browser has not seen. An
-    // answer the student cleared is sent as blank.
+    // answer the student cleared is sent as blank. When there is nothing to
+    // send, the answers are left out altogether: an empty list in a merge would
+    // mean "the list is now empty" and clear everything saved so far.
     const answers = {};
     for (const q of m.questions) {
       if (!(q.question_id in state.answers)) continue;
@@ -512,8 +513,9 @@ function liveProgress(m, state, done) {
     const body = {
       uid: auth.currentUser.uid, key: student.key, student_id: student.studentId, student_name: student.name,
       kind: "regular", module_id: m.module_id, title: m.title, started_at: state.started_at || null,
-      answered, total: m.questions.length, answers, done: !!done, updated_at: serverTimestamp(),
+      answered, total: m.questions.length, done: !!done, updated_at: serverTimestamp(),
     };
+    if (Object.keys(answers).length) body.answers = answers;
     if (student.cloud) { // keep our own copy in step, so "Keep going" shows without a reload
       const old = student.cloud.get(m.module_id);
       student.cloud.set(m.module_id, { ...body, answers: { ...(old && old.answers), ...answers }, updated_at: { toMillis: () => Date.now() } });
