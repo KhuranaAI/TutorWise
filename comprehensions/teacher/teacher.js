@@ -6,12 +6,13 @@
 
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged,
-  initializeAuth, inMemoryPersistence, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  initializeAuth, inMemoryPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp, writeBatch,
+  getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { gradeSubmission, applyWrittenScore, RESULT_SCHEMA } from "./grade.js?v=1";
+import { addStudent, addStudentError } from "./add-student.js?v=1";
 import {
   loadCatalog, coverUrl, skillStats, levelOf, familyOf, recommend, workingGrade, gradeAdvice, startingCheck,
   pointKind, passageGrams, copiedShare, num, HABITS, COPIED_AT, MIN_MARKS, SOLID_MARKS, WINDOW_MARKS,
@@ -827,7 +828,9 @@ const profileSig = (id) => { const k = S.keys.get(id); return k ? JSON.stringify
 //   1. makes the sign-in account, on a second, throwaway connection so the
 //      tutor stays signed in (the username becomes <username>@students.tutorwise.ca;
 //      no email is ever sent);
-//   2. saves the student record and ties the new account to it, in one step.
+//   2. saves the student record, and then ties the new account to it. These are
+//      two separate saves, in that order: the database only lets an account be
+//      tied to a record that is already there (see add-student.js).
 // The password goes straight to Google's sign-in service and is never stored here.
 const STUDENT_DOMAIN = "students.tutorwise.ca";
 const KEY_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -864,27 +867,26 @@ function addStudentCard() {
       if (window.TW_DEMO) S.keys.set(key, record); // preview: nothing is saved and no account is made
       else {
         const second = initializeApp(fb, `add-student-${Date.now()}`);
-        let uid;
+        const auth2 = initializeAuth(second, { persistence: inMemoryPersistence });
+        const slow = setTimeout(() => { btn.textContent = "Still adding… check your internet connection"; }, 12000);
         try {
-          const made = await createUserWithEmailAndPassword(initializeAuth(second, { persistence: inMemoryPersistence }), `${username}@${STUDENT_DOMAIN}`, pw1.value);
-          uid = made.user.uid;
-        } finally { deleteApp(second).catch(() => {}); }
-        const batch = writeBatch(db);
-        batch.set(doc(db, "accessKeys", key), { ...record, createdAt: serverTimestamp() });
-        batch.set(doc(db, "sessions", uid), { key, createdAt: serverTimestamp(), createdBy: S.user.email });
-        try { await batch.commit(); }
-        catch (e) { e.half = true; throw e; }
+          await addStudent({
+            createAccount: async (email, pw) => (await createUserWithEmailAndPassword(auth2, email, pw)).user.uid,
+            signInAccount: async (email, pw) => (await signInWithEmailAndPassword(auth2, email, pw)).user.uid,
+            // read as the student's own sign-in, which is the only one allowed to see it
+            accountHasRecord: async (uid) => (await getDoc(doc(getFirestore(second), "sessions", uid))).exists(),
+            saveRecord: (k, rec) => setDoc(doc(db, "accessKeys", k), { ...rec, createdAt: serverTimestamp() }),
+            linkAccount: (uid, k) => setDoc(doc(db, "sessions", uid), { key: k, createdAt: serverTimestamp(), createdBy: S.user.email }),
+            pause: () => new Promise((r) => setTimeout(r, 1200)),
+          }, { email: `${username}@${STUDENT_DOMAIN}`, password: pw1.value, key, record });
+        } finally { clearTimeout(slow); deleteApp(second).catch(() => {}); }
+        if (!S.keys.has(key)) S.keys.set(key, { ...record }); // show them at once; the database's own copy follows
       }
       S.adding = null; S.student = key; S.assign = null; S.startGrade = null; render(); window.scrollTo(0, 0);
     } catch (e) {
       console.error(e);
       btn.disabled = false; btn.textContent = "Add student";
-      err.textContent = e.half ? `The sign-in for "${username}" was made, but the student record could not be saved. Don't try again with the same username: tell Claude, who can finish it.`
-        : e.code === "auth/email-already-in-use" ? "That username is already taken. Pick another one."
-        : e.code === "auth/weak-password" ? "That password is too easy to guess. Use at least 6 characters."
-        : e.code === "auth/operation-not-allowed" || e.code === "auth/admin-restricted-operation" ? "New sign-ins are switched off in Firebase (Authentication, Settings, User actions). Tell Claude."
-        : e.code === "auth/network-request-failed" ? "Couldn't connect. Check your internet and try again."
-        : "The student couldn't be added. Try again.";
+      err.textContent = addStudentError(e, username);
     }
   } }, "Add student");
   const field = (id, label, input, hint) => h("div", { class: "ns-field" }, h("label", { for: id }, label), input, hint ? h("span", { class: "muted small" }, hint) : null);
