@@ -230,7 +230,7 @@
     {
       "id": "learn",
       "title": "Three sentences",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO. Read the three sentences on the card. Look at the news report together: the headline, the place in capitals, the first lines (who, what, where, when), the quotation marks. Reveal the worked example one step at a time, thinking aloud. Then sort the six sentences: which is the answer, which is evidence, which explains?",
       "steps": [
@@ -357,7 +357,7 @@
     {
       "id": "together",
       "title": "Build one together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "WE DO. For the first question the student finds the proof, then chooses the answer, the evidence and the explanation one at a time; read each wrong choice aloud and say why it fails. The second question has two parts, and its second part needs an inference: the A sentence answers both parts, and the evidence comes from what Aisha Rahman said. The student says each sentence aloud before typing it. (The model answers here follow the three boxes exactly, so some are worded differently from the paper guide.)",
       "steps": [
@@ -560,7 +560,7 @@
     {
       "id": "link",
       "title": "The sentence people skip",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 8,
       "tutorNote": "WE DO. The Explain sentence is the one that gets skipped, and it is what separates a middle score from a top one. Each screen gives the answer and the evidence; the student chooses, then writes, only the explanation. Ask: what does that detail PROVE? If the student repeats the answer, say 'That is your answer again.' The typed ones go to the review queue; score 0 to 2.",
       "steps": [

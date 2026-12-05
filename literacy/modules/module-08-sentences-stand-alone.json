@@ -82,7 +82,7 @@
     {
       "id": "learn",
       "title": "Who and did",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO. A sentence needs a doer and an action and must make sense alone. Reveal the four examples one at a time; the fourth shows that a line can start with WHEN and still be a whole sentence. Then sort the eight lines together; for each one the student asks 'Who? Did what? Can it stand alone?' A capital letter does not make a sentence: a fragment can start with one.",
       "steps": [
@@ -205,7 +205,7 @@
     {
       "id": "fix",
       "title": "Fix it",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "WE DO. A fragment is fixed by adding the missing piece or joining it to a full sentence. A run-on is fixed three ways: a period; a comma with AND, BUT or SO; or a joining word like BECAUSE. The student reads each fixed sentence aloud to hear that it stands alone. Adding a comma alone is the error to expect. Typed fixes go to the review queue; score 0 to 2, and accept any correct fix, not only the one shown.",
       "steps": [
@@ -533,7 +533,7 @@
     {
       "id": "commas",
       "title": "Capitals, periods and commas",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO. A few small rules that earn sure points: a capital at the start of every sentence, for names and for I; an end mark on every sentence; a comma before AND, BUT or SO when it joins two whole sentences, after opening words that tell when or where, and between the things in a list. Spelling is not the issue here; sentences and punctuation are.",
       "steps": [
@@ -717,7 +717,7 @@
     {
       "id": "test-style",
       "title": "Test-style questions",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 14,
       "tutorNote": "WE DO. Four kinds of writing question that come up often: which version is correct, the best way to join two sentences, putting sentences in order, and choosing the linking word. For the ordering question, find the sentence that starts with THIS and the one that starts with FINALLY first; neither can come first. For the linking word, ask how the second sentence connects to the first: an example, the other way, a reason, a result.",
       "steps": [

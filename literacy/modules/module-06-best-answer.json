@@ -102,7 +102,7 @@
     {
       "id": "learn",
       "title": "Five steps",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO. Read the five steps and the four traps. Reveal the worked example one step at a time, thinking aloud; the point of FIND is to hold the proof before meeting the answers. Then match each trap to what it means. On screen the answers stay covered until the proof is tapped, and the traps are named after the answer is chosen.",
       "steps": [
@@ -219,7 +219,7 @@
     {
       "id": "together",
       "title": "Run it together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "WE DO. The student says each step aloud. On paper you would hold a card over the answers; on screen they stay covered until the proof is tapped. After the second and third questions the student names the trap in every wrong answer. The third question was added to the paper set so that HALF RIGHT and TRUE, BUT NOT WHAT THEY ASKED are both met with you before they come up alone.",
       "steps": [
@@ -492,7 +492,7 @@
     {
       "id": "together-2",
       "title": "Tricky questions together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO: three kinds of question that need extra care. A word-meaning question: find the word, read its sentence and the next one, then try each meaning in the sentence. A NOT question: check each choice against the passage first; three are there, and the answer is the one that is not. A question that asks for TWO answers: check every choice and keep all that match. (In the NOT question the fourth choice is 'parking' rather than the paper set's 'new movies', because the passage does mention a new film.)",
       "steps": [

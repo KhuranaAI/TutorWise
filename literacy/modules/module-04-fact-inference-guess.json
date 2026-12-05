@@ -181,7 +181,7 @@
     {
       "id": "learn",
       "title": "Four boxes",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO. Read the four boxes together. Reveal the kitchen example one step at a time, then do the fact-or-opinion sort as a quick refresh. Then reveal the gym example, thinking aloud. Two key ideas: feeling obvious does not make it a fact, only a sentence does; and a judgment word (good, bad, best, unfair, should) makes it an opinion.",
       "steps": [
@@ -323,7 +323,7 @@
     {
       "id": "together",
       "title": "Test it together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 14,
       "tutorNote": "WE DO on the same story. The student runs the finger test aloud for every statement before tapping. For anything that is not a fact: look for a judgment word first, then count clues, and ask whether the clues are in the text or in your head. Two statements can be argued two ways, and the screen accepts both: statement 3 (BEST is a judgment word, so opinion; the paper key says guess) and statement 6 (the paper key says guess; inference if the stain and the fast car are counted as two clues). The fifth screen is a discussion. The last statement shows a guess that the text contradicts.",
       "steps": [
@@ -501,7 +501,7 @@
     {
       "id": "clues",
       "title": "Clues in a conversation",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "WE DO on a short conversation. In a dialogue, feelings are in what people do and in what they do not say. For each inference the student taps two clues. 'Lena failed the test' is the key item: BADLY is supported by clues, FAILED is not. Statement 5 is 'Dad is being unfair to Lena' here (the paper sheet has 'Dad is a strict parent', which a careful reader could also call an inference).",
       "steps": [
@@ -648,7 +648,7 @@
     {
       "id": "say-why",
       "title": "Explain an inference",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO. An inference has three parts: the clue, the reasoning, and the inference. The student says each frame aloud before typing. The middle step (I know that) is the one that gets skipped; ask 'What do you know about people who do that?' The typed answers go to the review queue; score 0 to 3.",
       "steps": [

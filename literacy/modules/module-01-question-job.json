@@ -133,7 +133,7 @@
     {
       "id": "learn",
       "title": "Learn the steps",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 8,
       "tutorNote": "I DO. Read the explanation together, do the matching, then reveal the worked example one step at a time while thinking aloud.",
       "steps": [
@@ -223,7 +223,7 @@
     {
       "id": "together",
       "title": "Do it together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO. The student says KIND, ABOUT and HOW MANY aloud before tapping. Wait ten seconds before any prompt. After each item, say the job back correctly in one sentence.",
       "steps": [
@@ -949,6 +949,907 @@
           "rubric": "twoPart3",
           "prompt": "Type one full sentence that answers both parts.",
           "passage": "vending"
+        }
+      ]
+    },
+    {
+      "id": "drill-flip",
+      "title": "Practice: spot NOT and EXCEPT",
+      "mode": "solo",
+      "minutes": 8,
+      "tutorNote": "Easier practice set (added Nov 2026). Only two words turn a question around: NOT and EXCEPT. The tracker showed taps on WHAT, DID, THE and THESE, and two missed NOTs.",
+      "steps": [
+        {
+          "id": "m1-d1-0",
+          "type": "explain",
+          "text": [
+            "Only two words turn a question around: NOT and EXCEPT.",
+            "Other words like WHAT, WHICH or DID never do.",
+            "When you see NOT or EXCEPT, three choices will be true. You need the one that is not."
+          ]
+        },
+        {
+          "id": "m1-d1-1",
+          "type": "sort",
+          "prompt": "Tap a question. Then tap where it goes.",
+          "categories": [
+            {
+              "id": "flip",
+              "label": "Has NOT or EXCEPT"
+            },
+            {
+              "id": "none",
+              "label": "No NOT or EXCEPT"
+            }
+          ],
+          "cards": [
+            {
+              "text": "Which of these is NOT a reason the store closed?",
+              "category": "flip",
+              "why": "It has NOT."
+            },
+            {
+              "text": "Which of these did Maya bring to the game?",
+              "category": "none",
+              "why": "No NOT or EXCEPT. WHICH does not turn it around."
+            },
+            {
+              "text": "All of these are true EXCEPT which one?",
+              "category": "flip",
+              "why": "It has EXCEPT."
+            },
+            {
+              "text": "What did the coach say after the game?",
+              "category": "none",
+              "why": "No NOT or EXCEPT. WHAT does not turn it around."
+            },
+            {
+              "text": "Which of these is NOT in the passage?",
+              "category": "flip",
+              "why": "It has NOT."
+            },
+            {
+              "text": "Why did the bus stop on the bridge?",
+              "category": "none",
+              "why": "No NOT or EXCEPT."
+            }
+          ],
+          "hint2": "Look for only two words: NOT and EXCEPT.",
+          "hint3": "If you cannot find NOT or EXCEPT, it goes in No NOT or EXCEPT."
+        },
+        {
+          "id": "m1-d1-2",
+          "type": "sort",
+          "prompt": "Tap a question. Then tap where it goes.",
+          "categories": [
+            {
+              "id": "flip",
+              "label": "Has NOT or EXCEPT"
+            },
+            {
+              "id": "none",
+              "label": "No NOT or EXCEPT"
+            }
+          ],
+          "cards": [
+            {
+              "text": "The writer gives all of these reasons EXCEPT",
+              "category": "flip",
+              "why": "It has EXCEPT."
+            },
+            {
+              "text": "Which sentence shows that Leo was tired?",
+              "category": "none",
+              "why": "No NOT or EXCEPT. SHOWS does not turn it around."
+            },
+            {
+              "text": "Which of the following is NOT a rule at the pool?",
+              "category": "flip",
+              "why": "It has NOT."
+            },
+            {
+              "text": "Which of the following is a rule at the pool?",
+              "category": "none",
+              "why": "No NOT or EXCEPT. FOLLOWING does not turn it around."
+            },
+            {
+              "text": "Who did NOT go on the trip?",
+              "category": "flip",
+              "why": "It has NOT."
+            },
+            {
+              "text": "How did the team get to the tournament?",
+              "category": "none",
+              "why": "No NOT or EXCEPT."
+            }
+          ],
+          "hint2": "Read every word. Is NOT or EXCEPT there?",
+          "hint3": "Only NOT and EXCEPT count. FOLLOWING and SHOWS do not."
+        },
+        {
+          "id": "m1-d1-3",
+          "type": "mcq",
+          "stem": "“Which of these is NOT something Ana packed?” What are you looking for?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Something Ana packed",
+              "why": "That is the opposite. NOT turns it around."
+            },
+            {
+              "id": "b",
+              "text": "The one thing Ana did NOT pack",
+              "why": "Right. Three choices are things she packed. You need the one she did not.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "Everything Ana packed",
+              "why": "You need just one choice: the one she did NOT pack."
+            }
+          ],
+          "hint2": "NOT turns the question around.",
+          "hint3": "Three choices will be things she packed."
+        },
+        {
+          "id": "m1-d1-4",
+          "type": "mcq",
+          "stem": "“The article mentions all of these EXCEPT …” What are you looking for?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The most important thing in the article",
+              "why": "EXCEPT turns it around. You need the one that is NOT mentioned."
+            },
+            {
+              "id": "b",
+              "text": "Something the article mentions",
+              "why": "Three choices are mentioned. EXCEPT means you need the one that is not."
+            },
+            {
+              "id": "c",
+              "text": "The one thing the article does NOT mention",
+              "why": "Right. EXCEPT means you need the one that is not in the article.",
+              "correct": true
+            }
+          ],
+          "hint2": "EXCEPT works like NOT.",
+          "hint3": "You need the one choice that is missing from the article."
+        },
+        {
+          "id": "m1-d1-5",
+          "type": "mcq",
+          "stem": "“Which of these did Daniel NOT do?” Which word turns this question around?",
+          "options": [
+            {
+              "id": "a",
+              "text": "NOT",
+              "why": "Right. NOT turns it around.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "DO",
+              "why": "DO never turns a question around."
+            },
+            {
+              "id": "c",
+              "text": "WHICH",
+              "why": "WHICH never turns a question around."
+            },
+            {
+              "id": "d",
+              "text": "DID",
+              "why": "DID never turns a question around."
+            }
+          ],
+          "hint2": "Only two words can turn a question around.",
+          "hint3": "It is NOT or EXCEPT. Which one is here?"
+        }
+      ]
+    },
+    {
+      "id": "drill-parts",
+      "title": "Practice: one question or two?",
+      "mode": "solo",
+      "minutes": 8,
+      "tutorNote": "Easier practice set (added Nov 2026). Two questions = 'and' followed by a second question word. Includes single questions where 'and' joins two names or things.",
+      "steps": [
+        {
+          "id": "m1-d2-0",
+          "type": "explain",
+          "text": [
+            "Some questions ask two things.",
+            "Look for AND followed by a second question word: what, why, how, when, where, who.",
+            "AND by itself is not enough. “What did Sam and Lee buy?” is one question about two people.",
+            "Two questions means your answer needs two parts."
+          ]
+        },
+        {
+          "id": "m1-d2-1",
+          "type": "sort",
+          "prompt": "Tap a question. Then tap where it goes.",
+          "categories": [
+            {
+              "id": "one",
+              "label": "One question"
+            },
+            {
+              "id": "two",
+              "label": "Two questions"
+            }
+          ],
+          "cards": [
+            {
+              "text": "What did Nadia lose, and where did she find it?",
+              "category": "two",
+              "why": "AND, then a new question word: WHERE. Two questions."
+            },
+            {
+              "text": "Where did Nadia find her keys?",
+              "category": "one",
+              "why": "One question word, one thing to find."
+            },
+            {
+              "text": "What did Sam and Lee buy at the store?",
+              "category": "one",
+              "why": "AND joins two names. There is only one question word: WHAT."
+            },
+            {
+              "text": "Why was the game cancelled, and when will it be played?",
+              "category": "two",
+              "why": "AND, then a new question word: WHEN. Two questions."
+            },
+            {
+              "text": "How long did the trip take?",
+              "category": "one",
+              "why": "One question word: HOW."
+            },
+            {
+              "text": "Who called the office, and what did they want?",
+              "category": "two",
+              "why": "AND, then a new question word: WHAT. Two questions."
+            }
+          ],
+          "hint2": "Find AND. Is there a new question word right after it?",
+          "hint3": "“Sam and Lee” is two names, not two questions."
+        },
+        {
+          "id": "m1-d2-2",
+          "type": "sort",
+          "prompt": "Tap a question. Then tap where it goes.",
+          "categories": [
+            {
+              "id": "one",
+              "label": "One question"
+            },
+            {
+              "id": "two",
+              "label": "Two questions"
+            }
+          ],
+          "cards": [
+            {
+              "text": "When did the store open, and how many people came?",
+              "category": "two",
+              "why": "AND, then a new question word: HOW. Two questions."
+            },
+            {
+              "text": "Why did Marco and his sister walk home?",
+              "category": "one",
+              "why": "AND joins two people. One question word: WHY."
+            },
+            {
+              "text": "What did the sign say?",
+              "category": "one",
+              "why": "One question word: WHAT."
+            },
+            {
+              "text": "Where did the bus break down, and how did the riders get home?",
+              "category": "two",
+              "why": "AND, then HOW. Two questions."
+            },
+            {
+              "text": "What do the bread and the milk cost?",
+              "category": "one",
+              "why": "AND joins two things. One question word: WHAT."
+            },
+            {
+              "text": "How did Jo feel, and why?",
+              "category": "two",
+              "why": "AND, then WHY. Two questions: how she felt, and why."
+            }
+          ],
+          "hint2": "Look right after AND. Is there a question word?",
+          "hint3": "“The bread and the milk” is two things, not two questions."
+        },
+        {
+          "id": "m1-d2-3",
+          "type": "mcq",
+          "stem": "“What problem did the phone have, and how did the store fix it?” What are the two questions?",
+          "options": [
+            {
+              "id": "a",
+              "text": "What the phone is, and what the store is",
+              "why": "Those are not questions it asks. Read the words after WHAT and after HOW."
+            },
+            {
+              "id": "b",
+              "text": "How the store fixed it, and nothing else",
+              "why": "That is only the second question. The first asks what the problem was."
+            },
+            {
+              "id": "c",
+              "text": "What problem the phone had, and how the store fixed it",
+              "why": "Right. Two questions: the problem, and how it was fixed.",
+              "correct": true
+            }
+          ],
+          "hint2": "Split the question at “and how”.",
+          "hint3": "Part 1 starts with WHAT. Part 2 starts with HOW."
+        },
+        {
+          "id": "m1-d2-4",
+          "type": "mcq",
+          "stem": "“When was the machine refilled, and what was left for Daniel?” What does the FIRST question want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "A reason: why the machine was refilled",
+              "why": "The question does not ask why. It starts with WHEN."
+            },
+            {
+              "id": "b",
+              "text": "A time: when the machine was refilled",
+              "why": "Right. The first part starts with WHEN.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "A thing: what was left for Daniel",
+              "why": "That is the second question. The first one starts with WHEN."
+            }
+          ],
+          "hint2": "Look only at the words before “and what”.",
+          "hint3": "The first question word is WHEN."
+        }
+      ]
+    },
+    {
+      "id": "drill-kind",
+      "title": "Practice: what kind of answer?",
+      "mode": "solo",
+      "minutes": 10,
+      "tutorNote": "Easier practice set (added Nov 2026). WHY he mostly gets; WHAT and WHICH questions are where the kind goes wrong. Focus: WHAT + thing, WHAT did someone DO, WHAT did someone SAY, WHICH = one choice, HOW much/long = an amount.",
+      "steps": [
+        {
+          "id": "m1-d3-0",
+          "type": "explain",
+          "text": [
+            "The question word tells you the kind of answer.",
+            "WHEN wants a time. WHERE wants a place. WHO wants a person. WHY wants a reason.",
+            "WHAT can want three things. “What did she buy?” wants a thing. “What did she do?” wants something she did. “What did she say?” or “What did she tell you?” wants her words.",
+            "HOW did someone do it? wants a way. HOW MUCH, HOW MANY and HOW LONG want an amount.",
+            "WHICH wants one choice. WHO wants a person or a group."
+          ]
+        },
+        {
+          "id": "m1-d3-1",
+          "type": "mcq",
+          "stem": "“What did Priya buy at the store?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a thing",
+              "why": "Right. WHAT + buy wants a thing she bought.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "something someone did",
+              "why": "Not something someone did. WHAT + buy wants a thing she bought."
+            },
+            {
+              "id": "c",
+              "text": "a place",
+              "why": "Not a place. WHAT + buy wants a thing she bought."
+            },
+            {
+              "id": "d",
+              "text": "a reason",
+              "why": "Not a reason. WHAT + buy wants a thing she bought."
+            }
+          ],
+          "hint2": "What would the answer be: an object, a place or a reason?",
+          "hint3": "It wants a thing."
+        },
+        {
+          "id": "m1-d3-2",
+          "type": "mcq",
+          "stem": "“What did the driver do when he saw Priya?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a thing",
+              "why": "Not a thing. WHAT did someone DO wants something someone did."
+            },
+            {
+              "id": "b",
+              "text": "the words someone said or wrote",
+              "why": "Not the words someone said or wrote. WHAT did someone DO wants something someone did."
+            },
+            {
+              "id": "c",
+              "text": "a time",
+              "why": "Not a time. WHAT did someone DO wants something someone did."
+            },
+            {
+              "id": "d",
+              "text": "something someone did",
+              "why": "Right. WHAT did someone DO wants something someone did.",
+              "correct": true
+            }
+          ],
+          "hint2": "Look at the word DO.",
+          "hint3": "It wants something someone did."
+        },
+        {
+          "id": "m1-d3-3",
+          "type": "mcq",
+          "stem": "“What did the coach tell the team?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a person or a group",
+              "why": "Not a person or a group. WHAT did someone TELL or SAY wants their words."
+            },
+            {
+              "id": "b",
+              "text": "a thing",
+              "why": "Not a thing. WHAT did someone TELL or SAY wants their words."
+            },
+            {
+              "id": "c",
+              "text": "the words someone said or wrote",
+              "why": "Right. WHAT did someone TELL or SAY wants their words.",
+              "correct": true
+            },
+            {
+              "id": "d",
+              "text": "something someone did",
+              "why": "Not something someone did. WHAT did someone TELL or SAY wants their words."
+            }
+          ],
+          "hint2": "Look at the word TELL.",
+          "hint3": "It wants the words someone said or wrote."
+        },
+        {
+          "id": "m1-d3-4",
+          "type": "mcq",
+          "stem": "“Which of these is a rule at the pool?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a time",
+              "why": "Not a time. WHICH wants one choice from the list."
+            },
+            {
+              "id": "b",
+              "text": "one choice from a list",
+              "why": "Right. WHICH wants one choice from the list.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "a place",
+              "why": "Not a place. WHICH wants one choice from the list."
+            },
+            {
+              "id": "d",
+              "text": "a reason",
+              "why": "Not a reason. WHICH wants one choice from the list."
+            }
+          ],
+          "hint2": "WHICH means you pick one of the choices.",
+          "hint3": "It wants one choice from a list."
+        },
+        {
+          "id": "m1-d3-5",
+          "type": "mcq",
+          "stem": "“How long does the movie last?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "an amount",
+              "why": "Right. HOW LONG wants an amount of time, like “two hours.”",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "a way of doing something",
+              "why": "Not a way of doing something. HOW LONG wants an amount of time, like “two hours.”"
+            },
+            {
+              "id": "c",
+              "text": "a place",
+              "why": "Not a place. HOW LONG wants an amount of time, like “two hours.”"
+            },
+            {
+              "id": "d",
+              "text": "a reason",
+              "why": "Not a reason. HOW LONG wants an amount of time, like “two hours.”"
+            }
+          ],
+          "hint2": "HOW LONG is asking how much time.",
+          "hint3": "It wants an amount."
+        },
+        {
+          "id": "m1-d3-6",
+          "type": "mcq",
+          "stem": "“How did Leo fix the flat tire?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "an amount",
+              "why": "Not an amount. HOW did someone do something wants a way of doing it."
+            },
+            {
+              "id": "b",
+              "text": "a reason",
+              "why": "Not a reason. HOW did someone do something wants a way of doing it."
+            },
+            {
+              "id": "c",
+              "text": "a person or a group",
+              "why": "Not a person or a group. HOW did someone do something wants a way of doing it."
+            },
+            {
+              "id": "d",
+              "text": "a way of doing something",
+              "why": "Right. HOW did someone do something wants a way of doing it.",
+              "correct": true
+            }
+          ],
+          "hint2": "HOW + did = the way something was done.",
+          "hint3": "It wants a way of doing something."
+        },
+        {
+          "id": "m1-d3-7",
+          "type": "mcq",
+          "stem": "“When does the library open on Sundays?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a reason",
+              "why": "Not a reason. WHEN wants a time."
+            },
+            {
+              "id": "b",
+              "text": "an amount",
+              "why": "Not an amount. WHEN wants a time."
+            },
+            {
+              "id": "c",
+              "text": "a time",
+              "why": "Right. WHEN wants a time.",
+              "correct": true
+            },
+            {
+              "id": "d",
+              "text": "a place",
+              "why": "Not a place. WHEN wants a time."
+            }
+          ],
+          "hint2": "WHEN asks about time.",
+          "hint3": "It wants a time."
+        },
+        {
+          "id": "m1-d3-8",
+          "type": "mcq",
+          "stem": "“Who won the art contest?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "a time",
+              "why": "Not a time. WHO wants a person or a group."
+            },
+            {
+              "id": "b",
+              "text": "a person or a group",
+              "why": "Right. WHO wants a person or a group.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "a thing",
+              "why": "Not a thing. WHO wants a person or a group."
+            },
+            {
+              "id": "d",
+              "text": "a place",
+              "why": "Not a place. WHO wants a person or a group."
+            }
+          ],
+          "hint2": "WHO asks about people.",
+          "hint3": "It wants a person or a group."
+        },
+        {
+          "id": "m1-d3-9",
+          "type": "mcq",
+          "stem": "“What did the sign on the door say?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "the words someone said or wrote",
+              "why": "Right. WHAT did something SAY wants the words.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "a thing",
+              "why": "Not a thing. WHAT did something SAY wants the words."
+            },
+            {
+              "id": "c",
+              "text": "something someone did",
+              "why": "Not something someone did. WHAT did something SAY wants the words."
+            },
+            {
+              "id": "d",
+              "text": "a place",
+              "why": "Not a place. WHAT did something SAY wants the words."
+            }
+          ],
+          "hint2": "Look at the word SAY.",
+          "hint3": "It wants the words someone said or wrote."
+        },
+        {
+          "id": "m1-d3-10",
+          "type": "mcq",
+          "stem": "“How many students signed up for the club?” What kind of answer does it want?",
+          "options": [
+            {
+              "id": "a",
+              "text": "an amount",
+              "why": "Right. HOW MANY wants an amount, a number.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "a way of doing something",
+              "why": "Not a way of doing something. HOW MANY wants an amount, a number."
+            },
+            {
+              "id": "c",
+              "text": "a person or a group",
+              "why": "Not a person or a group. HOW MANY wants an amount, a number."
+            },
+            {
+              "id": "d",
+              "text": "one choice from a list",
+              "why": "Not one choice from a list. HOW MANY wants an amount, a number."
+            }
+          ],
+          "hint2": "HOW MANY asks for a number.",
+          "hint3": "It wants an amount."
+        }
+      ]
+    },
+    {
+      "id": "drill-about",
+      "title": "Practice: what is it asking about?",
+      "mode": "solo",
+      "minutes": 8,
+      "tutorNote": "Easier practice set (added Nov 2026). He often picks the short topic ('the park') instead of the whole idea ('the park closing in winter'). Each item has the topic, the full idea and something else.",
+      "steps": [
+        {
+          "id": "m1-d4-0",
+          "type": "explain",
+          "text": [
+            "A question is about more than one word.",
+            "“When does the park close in winter?” is not just about the park. It is about the park closing in winter.",
+            "Read every word after the question word. Your answer must fit all of them."
+          ]
+        },
+        {
+          "id": "m1-d4-1",
+          "type": "mcq",
+          "stem": "“When does the arena open on weekends?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "the arena opening on weekends",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "how much it costs to skate at the arena",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "c",
+              "text": "the arena",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses OPENING and WEEKENDS?"
+        },
+        {
+          "id": "m1-d4-2",
+          "type": "mcq",
+          "stem": "“How much does a season pass cost?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "where you can buy a season pass for the pool",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "b",
+              "text": "a season pass",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            },
+            {
+              "id": "c",
+              "text": "the cost of a season pass",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses COST?"
+        },
+        {
+          "id": "m1-d4-3",
+          "type": "mcq",
+          "stem": "“Why did the city build a fence around the pond?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "the pond",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            },
+            {
+              "id": "b",
+              "text": "the city building a fence around the pond",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "how many ducks and geese live at the pond",
+              "why": "That is about something else. Read the question again, one word at a time."
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses FENCE?"
+        },
+        {
+          "id": "m1-d4-4",
+          "type": "mcq",
+          "stem": "“What did Daniel try to buy?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "what Daniel tried to buy",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "what Daniel brought to the office that morning",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "c",
+              "text": "Daniel",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses TRIED TO BUY?"
+        },
+        {
+          "id": "m1-d4-5",
+          "type": "mcq",
+          "stem": "“Where did the team practise last Thursday?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "who is on the team",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "b",
+              "text": "the team",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            },
+            {
+              "id": "c",
+              "text": "where the team practised last Thursday",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses PRACTISED and THURSDAY?"
+        },
+        {
+          "id": "m1-d4-6",
+          "type": "mcq",
+          "stem": "“Who cleaned up the classroom after the party?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "the party",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            },
+            {
+              "id": "b",
+              "text": "who cleaned up the classroom after the party",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "what food there was at the party",
+              "why": "That is about something else. Read the question again, one word at a time."
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses CLEANED UP and CLASSROOM?"
+        },
+        {
+          "id": "m1-d4-7",
+          "type": "mcq",
+          "stem": "“How did Omar feel before his interview?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "how Omar felt before his interview",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "what Omar wore to his job interview at the bank",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "c",
+              "text": "Omar",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses FELT and BEFORE?"
+        },
+        {
+          "id": "m1-d4-8",
+          "type": "mcq",
+          "stem": "“When was the vending machine refilled?” What exactly is it asking about?",
+          "options": [
+            {
+              "id": "a",
+              "text": "which snacks and drinks are inside the machine",
+              "why": "That is about something else. Read the question again, one word at a time."
+            },
+            {
+              "id": "b",
+              "text": "the vending machine",
+              "why": "Too short. That only names who or what. Read every word after the question word."
+            },
+            {
+              "id": "c",
+              "text": "when the machine was refilled",
+              "why": "Right. That is the whole idea the question asks about.",
+              "correct": true
+            }
+          ],
+          "hint2": "Read every word after the question word.",
+          "hint3": "Which choice uses REFILLED?"
         }
       ]
     },

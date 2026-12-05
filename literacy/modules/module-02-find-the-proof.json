@@ -128,13 +128,41 @@
         "Drivers say the quietest hour is between 3 and 4 a.m., when a bus may carry only two or three people.",
         "The city will count riders until March and then decide whether to add a fourth route."
       ]
+    },
+    "bakesale": {
+      "format": "information paragraph",
+      "level": "Foundation",
+      "title": "The Bake Sale",
+      "sentences": [
+        "The Grade 10 class held a bake sale on Friday to raise money for a class trip.",
+        "Students brought cookies, muffins and banana bread from home.",
+        "The table was set up near the main doors, so everyone saw it on the way in.",
+        "Chocolate chip cookies sold out first, before the morning bell.",
+        "Each item cost two dollars.",
+        "By the end of the day, the class had raised 340 dollars.",
+        "The teacher, Ms. Patel, said the money will pay for the bus to the science centre."
+      ]
+    },
+    "pool": {
+      "format": "information paragraph",
+      "level": "Foundation",
+      "title": "The New Pool Hours",
+      "sentences": [
+        "The city pool on King Street has new hours this summer.",
+        "It now opens at 7 a.m. so people can swim before work.",
+        "The pool closes at 9 p.m., one hour later than last year.",
+        "Children under eight must swim with an adult in the water.",
+        "A single swim costs four dollars, but teens can swim for free on Tuesdays.",
+        "The manager says the pool is busiest on hot weekend afternoons.",
+        "She suggests coming early in the morning, when the lanes are almost empty."
+      ]
     }
   },
   "sections": [
     {
       "id": "learn",
       "title": "Find the proof first",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 8,
       "tutorNote": "I DO. Reveal the worked example one step at a time, thinking aloud. Then play the cousin-word match together.",
       "steps": [
@@ -238,7 +266,7 @@
     {
       "id": "together",
       "title": "Find it together",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "WE DO. For each question the student says the job, names a search word and a cousin, taps the sentence, reads it aloud, then answers. Prompts in order: What's your search word? Another word for that? Read me the whole sentence. Does it do the job?",
       "steps": [
@@ -406,6 +434,277 @@
               "why": "That sentence has DOOR in it. But it is about customers, not staff."
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "drill-find",
+      "title": "Practice: find the sentence",
+      "mode": "solo",
+      "minutes": 10,
+      "tutorNote": "Easier practice set (added Nov 2026). Short passage; every question shares a clear search word with the right sentence. Builds the habit: pick a search word, find it, read the whole sentence.",
+      "steps": [
+        {
+          "id": "m2-d1-0",
+          "type": "explain",
+          "text": [
+            "Read the question.",
+            "Pick one important word from it. That is your search word.",
+            "Find that word in the passage. Then read the whole sentence. Does it answer the question?"
+          ]
+        },
+        {
+          "id": "m2-d1-1",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "Which treat sold out first?",
+          "passage": "bakesale",
+          "correct": [
+            4
+          ],
+          "hint2": "Search word: SOLD OUT.",
+          "hint3": "It is sentence 3 or sentence 4.",
+          "near": [
+            {
+              "sentences": [
+                2
+              ],
+              "why": "That sentence lists the treats, but it does not say which one sold out."
+            }
+          ]
+        },
+        {
+          "id": "m2-d1-2",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "How much did each item cost?",
+          "passage": "bakesale",
+          "correct": [
+            5
+          ],
+          "hint2": "Search word: COST.",
+          "hint3": "It is sentence 5 or sentence 6.",
+          "near": [
+            {
+              "sentences": [
+                6
+              ],
+              "why": "That is how much the class raised in total, not the cost of one item."
+            }
+          ]
+        },
+        {
+          "id": "m2-d1-3",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "Where was the table set up?",
+          "passage": "bakesale",
+          "correct": [
+            3
+          ],
+          "hint2": "Search word: TABLE.",
+          "hint3": "It is sentence 2 or sentence 3."
+        },
+        {
+          "id": "m2-d1-4",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "How much money did the class raise?",
+          "passage": "bakesale",
+          "correct": [
+            6
+          ],
+          "hint2": "Search word: RAISED.",
+          "hint3": "It is sentence 1 or sentence 6.",
+          "near": [
+            {
+              "sentences": [
+                1
+              ],
+              "why": "That says why they held the sale, not how much they raised."
+            }
+          ]
+        },
+        {
+          "id": "m2-d1-5",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "What did Ms. Patel say the money will pay for?",
+          "passage": "bakesale",
+          "correct": [
+            7
+          ],
+          "hint2": "Search word: MS. PATEL.",
+          "hint3": "It is sentence 1 or sentence 7.",
+          "near": [
+            {
+              "sentences": [
+                1
+              ],
+              "why": "That says why the class held the sale. Find the sentence where Ms. Patel says what the money will pay for."
+            }
+          ]
+        },
+        {
+          "id": "m2-d1-6",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "What did students bring from home?",
+          "passage": "bakesale",
+          "correct": [
+            2
+          ],
+          "hint2": "Search word: BROUGHT or HOME.",
+          "hint3": "It is sentence 2 or sentence 4."
+        }
+      ]
+    },
+    {
+      "id": "drill-same",
+      "title": "Practice: words that mean the same",
+      "mode": "solo",
+      "minutes": 10,
+      "tutorNote": "Easier practice set (added Nov 2026). The question uses one word and the passage uses another with the same meaning. Match first, then find.",
+      "steps": [
+        {
+          "id": "m2-d2-0",
+          "type": "explain",
+          "text": [
+            "Sometimes the passage uses a different word from the question.",
+            "The question says KIDS. The passage says CHILDREN. They mean the same thing.",
+            "Think of a word that means the same, and look for that one too."
+          ]
+        },
+        {
+          "id": "m2-d2-1",
+          "type": "match",
+          "prompt": "Match each question word to the word in the passage that means the same.",
+          "pairs": [
+            {
+              "left": "starts",
+              "right": "opens"
+            },
+            {
+              "left": "stops",
+              "right": "closes"
+            },
+            {
+              "left": "price",
+              "right": "costs"
+            },
+            {
+              "left": "kids",
+              "right": "children"
+            },
+            {
+              "left": "grown-up",
+              "right": "adult"
+            },
+            {
+              "left": "no charge",
+              "right": "free"
+            },
+            {
+              "left": "most crowded",
+              "right": "busiest"
+            }
+          ]
+        },
+        {
+          "id": "m2-d2-2",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "What time does the pool start in the morning?",
+          "passage": "pool",
+          "correct": [
+            2
+          ],
+          "hint2": "The passage does not say START. What word means the same?",
+          "hint3": "Look for OPENS. It is sentence 2 or sentence 3.",
+          "near": [
+            {
+              "sentences": [
+                3
+              ],
+              "why": "That says when it closes. You need when it starts: OPENS."
+            }
+          ]
+        },
+        {
+          "id": "m2-d2-3",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "What time does the pool stop at night?",
+          "passage": "pool",
+          "correct": [
+            3
+          ],
+          "hint2": "What word in the passage means STOP?",
+          "hint3": "Look for CLOSES. It is sentence 2 or sentence 3.",
+          "near": [
+            {
+              "sentences": [
+                2
+              ],
+              "why": "That says when it opens. You need when it stops: CLOSES."
+            }
+          ]
+        },
+        {
+          "id": "m2-d2-4",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "What is the price of one swim?",
+          "passage": "pool",
+          "correct": [
+            5
+          ],
+          "hint2": "What word in the passage means PRICE?",
+          "hint3": "Look for COSTS. It is sentence 5."
+        },
+        {
+          "id": "m2-d2-5",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "Which kids must swim with a grown-up?",
+          "passage": "pool",
+          "correct": [
+            4
+          ],
+          "hint2": "What words in the passage mean KIDS and GROWN-UP?",
+          "hint3": "Look for CHILDREN and ADULT. It is sentence 4."
+        },
+        {
+          "id": "m2-d2-6",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "When is the pool most crowded?",
+          "passage": "pool",
+          "correct": [
+            6
+          ],
+          "hint2": "What word in the passage means MOST CROWDED?",
+          "hint3": "Look for BUSIEST. It is sentence 6 or sentence 7.",
+          "near": [
+            {
+              "sentences": [
+                7
+              ],
+              "why": "That says when it is almost empty, the opposite. You need BUSIEST."
+            }
+          ]
+        },
+        {
+          "id": "m2-d2-7",
+          "type": "find",
+          "prompt": "Tap the sentence that shows the answer.",
+          "question": "When can teenagers swim at no charge?",
+          "passage": "pool",
+          "correct": [
+            5
+          ],
+          "hint2": "What word means NO CHARGE?",
+          "hint3": "Look for FREE. It is sentence 5."
         }
       ]
     },

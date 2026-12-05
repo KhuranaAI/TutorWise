@@ -255,7 +255,7 @@
     {
       "id": "learn",
       "title": "Four boxes",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO. Read the four boxes. Reveal the model essay one box at a time and name each part aloud: opinion and two reasons; reason, a little more about it, a real example, why it matters; again; conclusion and one closing sentence. Then the student taps the side the writer is on and each real example. Point out that the opinion is the same at the start and at the end.",
       "steps": [
@@ -436,7 +436,7 @@
     {
       "id": "opinion",
       "title": "Pick a side",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 8,
       "tutorNote": "WE DO. An opinion picks one side and names the topic. The student says each opinion aloud before typing it. 'It depends' and 'some people think' are the errors to catch. The typed sentences go to the review queue; score 0 to 2.",
       "steps": [
@@ -527,7 +527,7 @@
     {
       "id": "reasons",
       "title": "Two different reasons",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO. Reasons come from the menu on the card: money, time, sleep and health, safety, learning, friends and family, stress and fun, fairness, the future. Two reasons that are the same idea in different words count as one. The student points to two different menu words before typing. Score the typed answer 0 to 2.",
       "steps": [
@@ -653,7 +653,7 @@
     {
       "id": "specific",
       "title": "Make it real",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "WE DO: the vague-to-specific drill. Say the vague version; the student makes it real by adding who exactly, what exactly, when and how much. Push with 'Who exactly? When? How much?' An example is a real case, not another reason. The typed examples go to the review queue; score 0 to 2. Any real detail is fine; it does not have to match the model, and it may be made up if it could be real.",
       "steps": [
@@ -883,7 +883,7 @@
     {
       "id": "paragraph",
       "title": "Build the boxes",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 15,
       "tutorNote": "WE DO. A body paragraph is a reason (with one more sentence about it if the student has one), a real example, and why it matters. First the student puts a model paragraph in order. Then, for their own side of the phones question, the student writes one body paragraph, then Box 1 and Box 4, saying each sentence aloud first. Scores: body paragraph 0 to 3; Box 1 and Box 4 0 to 2 each.",
       "steps": [

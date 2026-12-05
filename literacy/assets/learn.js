@@ -129,6 +129,12 @@ function nextCard(state) {
   // Whichever comes first in the order of the lessons is listed first and gets the main button.
   const soloFirst = solo && (!withTutor || solo.n < withTutor.n);
   const alone = row("On your own", solo, soloFirst, "Nothing to do on your own right now. Your tutor will open the next part.");
+  // Lessons without any "with your tutor" sections show only the work on your own.
+  const anyTutor = modules.some((m) => m.sections.some((s) => s.mode !== "solo"));
+  if (!anyTutor) {
+    return el("section", { class: "card next-card", "aria-labelledby": "next-h" },
+      el("h2", { id: "next-h" }, "Your next step"), row("On your own", solo, true, "Nothing to do right now. Your tutor will open the next part."));
+  }
   const together = row("With your tutor", withTutor, !soloFirst, "No more lessons with your tutor here.");
   return el("section", { class: "card next-card", "aria-labelledby": "next-h" },
     el("h2", { id: "next-h" }, "Your next steps"),

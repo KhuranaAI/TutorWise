@@ -223,7 +223,7 @@
     {
       "id": "paraphrase-learn",
       "title": "Say one sentence in new words",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO then WE DO. Teach cover-say-check on one sentence, then two choose-the-best items, then three sentences said aloud before they are typed. Paraphrase is always oral first.",
       "steps": [
@@ -357,6 +357,187 @@
       ]
     },
     {
+      "id": "drill-same",
+      "title": "Practice: same meaning, new words",
+      "mode": "solo",
+      "minutes": 8,
+      "tutorNote": "Easier practice set (added Nov 2026). Choose-only paraphrase practice before typing. Traps: the near-copy and the changed meaning (his typed answers added a 'because' the text does not have).",
+      "steps": [
+        {
+          "id": "m3-d1-0",
+          "type": "explain",
+          "text": [
+            "New words, same meaning.",
+            "Watch out for two traps.",
+            "The copy: only one or two words are different.",
+            "The change: it adds something the sentence does not say, like a reason with BECAUSE."
+          ]
+        },
+        {
+          "id": "m3-d1-1",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The bus was late, so we missed the start of the show.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            },
+            {
+              "id": "b",
+              "text": "Our bus did not come on time, so we missed the beginning of the film.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "We were late getting to the bus stop, so we did not go to the movie at all.",
+              "why": "That changes the meaning. Read the sentence again."
+            }
+          ],
+          "original": "The bus was late, so we missed the start of the movie.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "The bus was late. What happened because of that?"
+        },
+        {
+          "id": "m3-d1-2",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "On rainy days, lots of students have their lunch in the gym.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "Students eat their lunch in the gym because they really like the rain.",
+              "why": "That changes the meaning. Read the sentence again."
+            },
+            {
+              "id": "c",
+              "text": "Many students eat lunch in the gym when it is raining.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            }
+          ],
+          "original": "Many students eat lunch in the gym when it rains.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "When do students eat in the gym? The sentence gives no reason."
+        },
+        {
+          "id": "m3-d1-3",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The store sells bags at a discount.",
+              "why": "That changes the meaning. Read the sentence again."
+            },
+            {
+              "id": "b",
+              "text": "The store gives a discount to everyone who brings their own bag.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            },
+            {
+              "id": "c",
+              "text": "If you bring your own bag, the store will take some money off.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            }
+          ],
+          "original": "The store gives a discount to anyone who brings their own bag.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "What do you have to do to get the discount?"
+        },
+        {
+          "id": "m3-d1-4",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Sizes are mixed up, so finding one that fits can take ages.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            },
+            {
+              "id": "b",
+              "text": "The sizes are not in order, so it can be slow to find your size.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "The sizes are all mixed up because so many of the clothes are stained.",
+              "why": "That changes the meaning. Read the sentence again."
+            }
+          ],
+          "original": "Sizes are mixed up, so finding one that fits can take a long time.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "Does the sentence say WHY the sizes are mixed up?"
+        },
+        {
+          "id": "m3-d1-5",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The team trained outdoors, even with the cold weather.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "The team practised inside the school gym because the weather was cold.",
+              "why": "That changes the meaning. Read the sentence again."
+            },
+            {
+              "id": "c",
+              "text": "Even though it was cold, the team practised outdoors.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            }
+          ],
+          "original": "Even though it was cold, the team practised outside.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "Where did the team practise?"
+        },
+        {
+          "id": "m3-d1-6",
+          "type": "mcq",
+          "stem": "Which one says the same thing in new words?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Teens shop second-hand because they have lots of money.",
+              "why": "That changes the meaning. Read the sentence again."
+            },
+            {
+              "id": "b",
+              "text": "Most teens who shop second-hand say low prices are the main reason.",
+              "why": "Too close. Only one or two words changed. That is almost a copy."
+            },
+            {
+              "id": "c",
+              "text": "For most teens who buy used things, the cheap prices matter most.",
+              "why": "Right. Same meaning, new words.",
+              "correct": true
+            }
+          ],
+          "original": "Most teens who shop second-hand say the low prices are the main reason.",
+          "originalLabel": "The sentence",
+          "hint2": "Cover the choices. Say the sentence your own way first.",
+          "hint3": "Low prices: is that a lot of money or a little?"
+        }
+      ]
+    },
+    {
       "id": "paraphrase-own",
       "title": "New words on your own",
       "mode": "solo",
@@ -440,7 +621,7 @@
     {
       "id": "gist-learn",
       "title": "The main point of one part",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 12,
       "tutorNote": "I DO on chunk 1, WE DO on chunks 2 to 4, with support fading: chunk 2 is choose-only (who or what, then best gist); for chunks 3 and 4 the student says and types a gist first, then checks it against three options. The player highlights one chunk at a time.",
       "steps": [
@@ -625,6 +806,187 @@
       ]
     },
     {
+      "id": "drill-point",
+      "title": "Practice: the main point",
+      "mode": "solo",
+      "minutes": 8,
+      "tutorNote": "Easier practice set (added Nov 2026). Short paragraphs; choose the main point over a single detail. His typed 'main point' answers copied one detail, so this practises telling the two apart.",
+      "steps": [
+        {
+          "id": "m3-d2-0",
+          "type": "explain",
+          "text": [
+            "The main point covers the whole paragraph.",
+            "A detail is only one small part, like a number or one example.",
+            "The main point can be in any sentence: first, middle or last.",
+            "Test: does your answer fit every sentence?"
+          ]
+        },
+        {
+          "id": "m3-d2-1",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Thrift stores only sell hoodies, and nothing else at all.",
+              "why": "The paragraph does not say that."
+            },
+            {
+              "id": "b",
+              "text": "Clothes at thrift stores cost much less than new ones.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "A hoodie can cost eight dollars at a thrift store.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            }
+          ],
+          "original": "A hoodie that costs sixty dollars new might cost eight dollars at a thrift store. Jeans and jackets are cheap there too. Thrift stores sell used clothes for low prices.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "Which choice is about the whole store, not one item?"
+        },
+        {
+          "id": "m3-d2-2",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The school has a new morning walking club.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "Students walk for twenty minutes.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            },
+            {
+              "id": "c",
+              "text": "The school is building a brand new track behind the gym.",
+              "why": "The paragraph does not say that."
+            }
+          ],
+          "original": "Our school started a walking club. Students meet at the front doors every morning at eight. They walk around the track for twenty minutes before class.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "What is every sentence about?"
+        },
+        {
+          "id": "m3-d2-3",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Police dogs sniff out hidden things.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            },
+            {
+              "id": "b",
+              "text": "Dogs are better than people at most jobs.",
+              "why": "The paragraph does not say that."
+            },
+            {
+              "id": "c",
+              "text": "Dogs do many helpful jobs for people.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            }
+          ],
+          "original": "Dogs help people in many jobs. Some guide people who cannot see. Others search for people lost after storms. Police dogs sniff out things that are hidden.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "Guiding, searching and sniffing are all examples of what?"
+        },
+        {
+          "id": "m3-d2-4",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "The library is selling all of its old books to raise money.",
+              "why": "The paragraph does not say that."
+            },
+            {
+              "id": "b",
+              "text": "The library now lends many things besides books.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            },
+            {
+              "id": "c",
+              "text": "You can borrow a telescope.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            }
+          ],
+          "original": "You can borrow board games and video games. You can even borrow a telescope. The library now lends much more than books.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "Board games, video games and a telescope are all examples of what?"
+        },
+        {
+          "id": "m3-d2-5",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Getting enough sleep helps students do well in school.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            },
+            {
+              "id": "b",
+              "text": "Sleep helps you remember.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            },
+            {
+              "id": "c",
+              "text": "Students should be allowed to take short naps during class.",
+              "why": "The paragraph does not say that."
+            }
+          ],
+          "original": "After a good night’s sleep, it is easier to pay attention. Sleep helps students do better in school. It also helps the brain remember what it learned.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "Which choice is about all three sentences?"
+        },
+        {
+          "id": "m3-d2-6",
+          "type": "mcq",
+          "stem": "What is the main point of this paragraph?",
+          "options": [
+            {
+              "id": "a",
+              "text": "More than five thousand people went last year.",
+              "why": "That is one detail, not the point of the whole paragraph."
+            },
+            {
+              "id": "b",
+              "text": "The fair has the best food anywhere in the whole town.",
+              "why": "The paragraph does not say that."
+            },
+            {
+              "id": "c",
+              "text": "Lots of people go to the summer fair every year.",
+              "why": "Right. That covers the whole paragraph.",
+              "correct": true
+            }
+          ],
+          "original": "The town fair is popular every summer. Families come for the rides and the food. Last year, more than five thousand people went.",
+          "originalLabel": "The paragraph",
+          "hint2": "Which choice fits every sentence, not just one?",
+          "hint3": "Which choice fits every sentence?"
+        }
+      ]
+    },
+    {
       "id": "gist-own",
       "title": "Main point on your own",
       "mode": "solo",
@@ -759,7 +1121,7 @@
     {
       "id": "main-idea-learn",
       "title": "Topic and main idea",
-      "mode": "tutor",
+      "mode": "solo",
       "minutes": 10,
       "tutorNote": "I DO then WE DO. The four chunk gists from the thrift passage should be on screen or on paper. Main idea is the sentence every gist fits under. Expect the topic to be offered as the main idea; use the frame 'Thrift stores ... what?'",
       "steps": [
