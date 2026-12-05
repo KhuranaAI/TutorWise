@@ -19,8 +19,8 @@ import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserLo
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { renderModule, h, showError } from "./player.js?v=4"; // bump with index.html
-import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS } from "./skills.js?v=2";
+import { renderModule, h, showError } from "./player.js?v=5"; // bump with index.html
+import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS, readingNo } from "./skills.js?v=3";
 import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
 import { shapeMarks } from "./marks.js?v=1";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
@@ -121,7 +121,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=8");
+  await import("./teacher/teacher.js?v=9");
 }
 
 async function openStudent() {
@@ -265,7 +265,7 @@ function renderReadings() {
         h("span", { class: "eyebrow" }, isReturned(next.id) ? "Your tutor sent this back: try again" : hasDraft(next.id) ? "Keep going" : "Up next"),
         h("span", { class: "next-title" }, next.title),
         isReturned(next.id) && student.returned.get(next.id).note ? h("span", { class: "back-line" }, `"${student.returned.get(next.id).note}"`) : null,
-        h("span", { class: "muted" }, `Grade ${next.grade} · ${cap(next.genre || next.type)} · ${next.q.length} questions · ${next.marks} marks`),
+        h("span", { class: "muted" }, `${readingNo(next)} · Grade ${next.grade} · ${cap(next.genre || next.type)} · ${next.q.length} questions · ${next.marks} marks`),
         h("span", { class: "btn-primary as-btn" }, hasDraft(next.id) ? "Continue" : "Start reading"))) : null,
     h("div", { class: "chips" }, chip("todo", "To do"), chip("handed", "Handed in"), chip("marked", "Marked")),
     list.length
@@ -289,7 +289,7 @@ function readingCard(m) {
     cover(m), pill,
     h("span", { class: "rcard-body" },
       h("span", { class: "rcard-title" }, m.title),
-      h("span", { class: "rcard-meta" }, `Grade ${m.grade} · ${cap(m.genre || m.type)}`),
+      h("span", { class: "rcard-meta" }, `${readingNo(m)} · Grade ${m.grade} · ${cap(m.genre || m.type)}`),
       h("span", { class: "rcard-meta" }, `${m.q.length} questions · ${m.marks} marks`))));
 }
 
@@ -307,7 +307,7 @@ function renderMarks() {
             m ? cover(m, "mark-img") : null,
             h("span", { class: "mark-main" },
               h("span", { class: "rcard-title" }, m ? m.title : g.module_id),
-              h("span", { class: "rcard-meta" }, `Marked ${fmtDay(g.marked_at || g.graded_at)}`)),
+              h("span", { class: "rcard-meta" }, `${m ? `${readingNo(m)} · ` : ""}Marked ${fmtDay(g.marked_at || g.graded_at)}`)),
             h("span", { class: `score lv-${levelOf(pct).key}` }, `${g.marks_awarded}/${g.total_marks}`, h("small", {}, `${pct}%`))));
         }))
       : h("p", { class: "empty" }, "No marks yet. After you hand in a reading, your tutor marks it and your mark shows here.")));
@@ -332,7 +332,7 @@ async function renderReview(subId) {
       m ? cover(m, "review-img") : null,
       h("div", {},
         h("h1", {}, m ? m.title : g.module_id),
-        h("p", { class: "muted" }, `Marked ${fmtDay(g.marked_at || g.graded_at)}`),
+        h("p", { class: "muted" }, `${m ? `${readingNo(m)} · ` : ""}Marked ${fmtDay(g.marked_at || g.graded_at)}`),
         h("p", { class: `score big lv-${levelOf(pct).key}` }, `${g.marks_awarded} / ${g.total_marks}`, h("small", {}, `${pct}%`)))),
     mod ? h("details", { class: "passage-ref" }, h("summary", {}, "Show the reading"),
       mod.passage_paragraphs.map((p) => h("p", {}, h("strong", {}, `[${p.n}] `), p.text))) : null,

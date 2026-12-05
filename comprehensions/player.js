@@ -88,6 +88,8 @@ async function renderCatalog() {
 }
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : "");
+// The number on the paper copy, e.g. "G5-006" (same rule as skills.js readingNo).
+const readingNo = (mod) => { const m = /^ENG-RC-(G[0-9]+-[0-9]+)/.exec((mod && (mod.resource_id || mod.module_id)) || ""); return m ? m[1] : ""; };
 
 // ---------- module ----------------------------------------------------------
 export async function renderModule(moduleRef, provided = null) {
@@ -124,7 +126,7 @@ export async function renderModule(moduleRef, provided = null) {
   const passage = h("article", { class: "passage", id: "passage", tabindex: "-1", "aria-label": "Passage" },
     CFG.cover && h("img", { class: "cover", src: CFG.cover, alt: "", loading: "lazy" }),
     h("h1", { class: "title" }, mod.title),
-    mod.genre && h("p", { class: "genre" }, mod.genre),
+    (readingNo(mod) || mod.genre) && h("p", { class: "genre" }, [readingNo(mod), mod.genre].filter(Boolean).join(" · ")),
     mod.passage_paragraphs.map((p) => {
       const el = h("p", { class: "para", id: `para-${p.n}` },
         h("span", { class: "para-n", "aria-label": `Paragraph ${p.n}` }, `[${p.n}]`), " ", p.text);

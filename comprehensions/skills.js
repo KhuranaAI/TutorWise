@@ -27,6 +27,16 @@ export async function loadCatalog() {
   return _catalog;
 }
 
+// The short number printed on the paper copy of a reading: "G5-006" for ENG-RC-G5-006-v2.
+// Takes a catalog entry, a module, or an id. "" when it is not a numbered reading.
+export function readingNo(x) {
+  const s = typeof x === "string" ? x : (x && (x.rid || x.resource_id || x.id || x.module_id)) || "";
+  const m = /^ENG-RC-(G[0-9]+-[0-9]+)/.exec(s);
+  return m ? m[1] : "";
+}
+// "G5-006 · Title" for lists the tutor reads.
+export const numbered = (m) => { const no = readingNo(m); return no ? `${no} · ${m.title}` : m.title; };
+
 export const coverUrl = (m) => (m && m.img ? new URL(`./img/${m.rid}.webp`, import.meta.url).href : null);
 export const familyOf = (code) => code.split("-")[2];
 export const MIN_MARKS = 6;      // marks seen on a skill before a level shows

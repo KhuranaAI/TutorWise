@@ -16,7 +16,8 @@ import { addStudent, addStudentError } from "./add-student.js?v=1";
 import {
   loadCatalog, coverUrl, skillStats, levelOf, familyOf, recommend, workingGrade, gradeAdvice, startingCheck,
   pointKind, passageGrams, copiedShare, num, HABITS, COPIED_AT, MIN_MARKS, SOLID_MARKS, WINDOW_MARKS,
-} from "../skills.js?v=2";
+  readingNo, numbered,
+} from "../skills.js?v=3";
 import { SKILL_MODULES } from "../modules/list.js?v=1";
 
 const STUDENT_URL = "https://tutorwise.ca/comprehensions/";
@@ -335,7 +336,7 @@ function liveCard(id, p) {
     h("button", { type: "button", class: "live-head", "aria-expanded": String(open), onclick: toggle },
       h("span", { class: "live-name" }, p.student_name, p.kind === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null),
       h("span", { class: `status ${st.cls}` }, st.label),
-      h("span", { class: "live-title" }, p.title || moduleTitle(p.module_id)),
+      h("span", { class: "live-title" }, S.modules.has(p.module_id) ? moduleTitle(p.module_id) : p.title || moduleTitle(p.module_id)),
       h("span", { class: "live-where" }, p.kind === "guided"
         ? `Now: ${p.where || "?"}${ev.length ? ` · right on the first try: ${first} of ${ev.length}` : ""}`
         : `${p.answered || 0} of ${p.total || "?"} questions answered`),
@@ -369,7 +370,7 @@ function liveDetail(p) {
 }
 
 // ---------- hand-ins list --------------------------------------------------
-function moduleTitle(id) { return S.modules.get(id)?.title || id; }
+function moduleTitle(id) { const t = S.modules.get(id)?.title; return t ? `${readingNo(id)} · ${t}` : id; }
 
 function renderHandins() {
   const rows = S.subs.filter((s) => S.filter === "all" || statusOf(s).todo);
@@ -686,7 +687,7 @@ function matrixCard(d) {
   const cat = S.catalog, st = d.stats, fams = Object.keys(cat.families);
   if (!st.rows.length) return h("section", { class: "card" }, h("h2", {}, "Skill matrix"), h("p", { class: "muted" }, "No marked readings yet. The matrix fills in as you mark."));
   const cols = st.rows.map((r) => {
-    const title = r.m ? r.m.title : r.g.module_id;
+    const title = r.m ? numbered(r.m) : r.g.module_id;
     return h("th", { class: "mx-colh" }, h("button", { type: "button", class: "mx-col",
       title: `${title}${r.grade ? ` · Grade ${r.grade}` : ""} · ${fmtDay(r.when)} · ${r.earned}/${r.possible}. Open the marking.`,
       onclick: () => { S.tab = "handins"; S.open = r.g.submission_id; S.student = null; render(); } }, title));
@@ -950,7 +951,7 @@ function modulesCard(id, k, msg) {
       return h("li", { class: "mod-row" },
         h("label", { class: "pick" }, h("input", { type: "checkbox", checked: mine.has(m.id),
           onchange: (e) => setTo(SKILL_MODULES.map((x) => x.id).filter((x) => (x === m.id ? e.target.checked : mine.has(x)))) }),
-          h("span", {}, h("strong", {}, m.title), h("span", { class: "muted small" }, ` · ${m.level}`))),
+          h("span", {}, h("strong", {}, numbered(m)), h("span", { class: "muted small" }, ` · ${m.level}`))),
         w ? h("span", { class: "mod-prog" },
               h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "lv-strong", style: `width:${Number(w.progress) || 0}%` })),
               h("span", { class: "small" }, `${Number(w.progress) || 0}% done${w.label ? ` · ${w.label}` : ""}${when ? ` · last worked ${when}` : ""}`),
@@ -1039,7 +1040,7 @@ function renderProfile(id) {
     recs.length ? h("div", { class: "rec-grid" }, recs.map(({ m, why }) => h("div", { class: "rec" },
       coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("div", { class: "rec-blank" }),
       h("div", { class: "rec-body" },
-        h("strong", {}, m.title),
+        h("strong", {}, numbered(m)),
         h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.marks} marks`),
         why.length ? h("span", { class: "small" }, "Practises: ", why.map(skillName).join(", ")) : null,
         isAssigned.has(m.id)
@@ -1076,7 +1077,7 @@ function renderProfile(id) {
         : h("span", { class: "status st-done" }, "All three are assigned")),
     h("ul", { class: "plain" }, sc.mods.map((m) => {
       const st = stOf(m.id), g = d.latest.get(m.id);
-      return h("li", {}, h("strong", {}, m.title), h("span", { class: "muted small" }, ` · ${cap(m.genre || m.type)} · ${m.marks} marks · `),
+      return h("li", {}, h("strong", {}, numbered(m)), h("span", { class: "muted small" }, ` · ${cap(m.genre || m.type)} · ${m.marks} marks · `),
         st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
           : st === "handed" ? h("span", { class: "status st-new" }, "To mark")
           : isAssigned.has(m.id) ? h("span", { class: "muted small" }, "assigned, not done") : h("span", { class: "muted small" }, "not assigned"));
@@ -1097,7 +1098,7 @@ function renderProfile(id) {
         const sub = d.subs.find((s) => s.module_id === m.id);
         const w = st === "todo" ? d.working.get(m.id) : null; // started, not handed in
         return h("tr", {},
-          h("td", {}, m.title),
+          h("td", {}, numbered(m)),
           h("td", {}, m.grade ? String(m.grade) : ""),
           h("td", {}, st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
             : st === "handed" ? h("span", { class: "status st-new" }, "To mark")
@@ -1118,7 +1119,7 @@ function renderProfile(id) {
   const text = A.text.trim().toLowerCase();
   const pool = cat.modules.filter((m) => m.grade === A.grade && !isAssigned.has(m.id)
     && (!A.skill || m.q.some((q) => q[4] === A.skill))
-    && (!text || `${m.title} ${m.topic || ""} ${m.genre || ""}`.toLowerCase().includes(text)));
+    && (!text || `${readingNo(m)} ${m.title} ${m.topic || ""} ${m.genre || ""}`.toLowerCase().includes(text)));
   const redo = () => render();
   const addCard = h("section", { class: "card" },
     h("h2", {}, "Add readings"),
@@ -1135,7 +1136,7 @@ function renderProfile(id) {
     pool.length ? h("div", { class: "pick-grid" }, pool.map((m) => h("label", { class: "pick-card" },
       h("input", { type: "checkbox", checked: A.picked.has(m.id), onchange: (e) => { e.target.checked ? A.picked.add(m.id) : A.picked.delete(m.id); addBtn.textContent = `Assign selected (${A.picked.size})`; addBtn.disabled = !A.picked.size; } }),
       coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("span", { class: "rec-blank" }),
-      h("span", { class: "pick-text" }, h("strong", {}, m.title), h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.marks} marks`)))))
+      h("span", { class: "pick-text" }, h("strong", {}, numbered(m)), h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.marks} marks`)))))
       : h("p", { class: "muted" }, "No unassigned readings match."));
   const addBtn = h("button", { type: "button", class: "btn-primary", disabled: !A.picked.size, onclick: () => {
     const add = [...A.picked]; A.picked.clear();
@@ -1172,7 +1173,7 @@ function renderReadings() {
     h("div", { class: "lib-grid" }, mods.map((m) => h("div", { class: "lib-card" },
       coverUrl(m) ? h("img", { src: coverUrl(m), alt: "", loading: "lazy" }) : h("div", { class: "rec-blank" }),
       h("div", { class: "rec-body" },
-        h("strong", {}, m.title),
+        h("strong", {}, numbered(m)),
         h("span", { class: "muted small" }, `${cap(m.genre || m.type)} · ${m.q.length} questions · ${m.marks} marks`),
         h("span", { class: "small" }, "Main skills: ", top(m)),
         h("span", { class: "muted small" }, `${assigned.get(m.id) ? plural(assigned.get(m.id), "student") : "Nobody"} assigned · ${plural(handed.get(m.id) || 0, "hand-in")}`)))))));
