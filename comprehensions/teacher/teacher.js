@@ -67,6 +67,7 @@ const auth = getAuth(fbApp);
 const db = getFirestore(fbApp);
 // AI marking help (Cloud Function in the Comprehensions repo, firebase/functions).
 const suggestMarks = httpsCallable(getFunctions(fbApp, "northamerica-northeast2"), "suggestComprehensionMarks", { timeout: 200000 });
+const setStudentPassword = httpsCallable(getFunctions(fbApp, "northamerica-northeast2"), "setStudentPassword", { timeout: 30000 });
 
 // ---------- state ----------------------------------------------------------
 const S = {
@@ -577,7 +578,8 @@ async function renderMarking(id) {
     } catch (e) {
       console.error(e);
       const m = String(e.message || "");
-      aiMsg.textContent = m === "setup" ? "AI marking isn't set up yet (the Anthropic key is missing or wrong)."
+      aiMsg.textContent = m === "setup" ? "AI marking isn't set up yet (the OpenRouter key is missing or wrong)."
+        : m === "credits" ? "The OpenRouter account is out of credit. Add credit at openrouter.ai, then try again."
         : m === "busy" || e.code === "functions/resource-exhausted" ? "The AI is busy or today's limit is used up. Try again later."
         : m === "nothing" ? "There are no written answers to mark."
         : m === "declined" ? "The AI declined to mark this one. Please mark it yourself."
@@ -929,11 +931,39 @@ function editCard(id, k, d, msg) {
     try { await updateDoc(doc(db, "accessKeys", id), { ...change, updatedAt: serverTimestamp() }); profileNote(id, "Saved."); }
     catch (e) { console.error(e); profileNote(id, saveFailText(e)); }
   } }, "Save");
+  // New password: the tutor types it twice; it goes straight to the sign-in system and is never stored here.
+  const pw1 = h("input", { type: "password", id: "ed-pw1", autocomplete: "new-password" });
+  const pw2 = h("input", { type: "password", id: "ed-pw2", autocomplete: "new-password" });
+  const pwMsg = h("span", { class: "save-msg", role: "status" });
+  const setPw = h("button", { type: "button", class: "btn-mini", onclick: async () => {
+    if (pw1.value.length < 6) { pwMsg.textContent = "The password needs at least 6 characters."; return pw1.focus(); }
+    if (pw1.value !== pw2.value) { pwMsg.textContent = "The two passwords don't match."; return pw2.focus(); }
+    if (window.TW_DEMO) { pw1.value = pw2.value = ""; pwMsg.textContent = "Preview: nothing was changed."; return; }
+    setPw.disabled = true; pwMsg.textContent = "Saving…";
+    try {
+      await setStudentPassword({ key: id, password: pw1.value });
+      pw1.value = pw2.value = "";
+      pwMsg.textContent = `Done. ${k.studentName} signs in with the new password from now on.`;
+    } catch (e) {
+      console.error(e);
+      const m = String(e.message || "");
+      pwMsg.textContent = m === "short" ? "The password needs at least 6 characters."
+        : m === "nologin" ? "This student has no login yet."
+        : e.code === "functions/not-found" ? "Password changes aren't switched on yet."
+        : "The password wasn't changed. Check your connection and try again.";
+    }
+    setPw.disabled = false;
+  } }, "Set password");
   return h("details", { class: "card start-more" },
-    h("summary", {}, "Edit name and grade"),
+    h("summary", {}, "Edit name, grade and password"),
     h("div", { class: "row filters" },
       h("label", { for: "ed-name" }, "Name ", name), h("label", { for: "ed-grade" }, "Grade ", grade), save),
-    h("p", { class: "muted small" }, `The grade decides which readings are recommended and offered first. Username: ${k.username || "none yet"}. To change a username or a forgotten password, tell Claude; that needs the admin tool until the Firebase upgrade. Marks are changed by opening the hand-in and saving new marks.`));
+    h("p", { class: "muted small" }, `The grade decides which readings are recommended and offered first. Marks are changed by opening the hand-in and saving new marks.`),
+    k.username ? h("div", { class: "row filters" },
+      h("label", { for: "ed-pw1" }, "New password ", pw1), h("label", { for: "ed-pw2" }, "Again ", pw2), setPw, pwMsg) : null,
+    h("p", { class: "muted small" }, k.username
+      ? `Username: ${k.username}. A new password works straight away; only you and the student know it. To change a username, tell Claude.`
+      : "No login yet. Add one with the admin tool (tell Claude)."));
 }
 
 // Skill modules ("My modules" on the student's page): give or take away, and how far along they are.
