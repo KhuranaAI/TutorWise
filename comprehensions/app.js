@@ -19,7 +19,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserLo
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { renderModule, h, showError } from "./player.js?v=5"; // bump with index.html
+import { renderModule, h, showError } from "./player.js?v=6"; // bump with index.html
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS, readingNo } from "./skills.js?v=3";
 import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
 import { shapeMarks } from "./marks.js?v=2";
@@ -267,7 +267,7 @@ function renderReadings() {
         h("span", { class: "next-title" }, next.title),
         isReturned(next.id) && student.returned.get(next.id).note ? h("span", { class: "back-line" }, `"${student.returned.get(next.id).note}"`) : null,
         h("span", { class: "muted" }, `${readingNo(next)} · Grade ${next.grade} · ${cap(next.genre || next.type)} · ${next.q.length} questions · ${next.marks} marks`),
-        h("span", { class: "btn-primary as-btn" }, hasDraft(next.id) ? "Continue" : "Start reading"))) : null,
+        h("span", { class: "btn-primary as-btn" }, isReturned(next.id) && student.returned.get(next.id).fix ? "Fix it" : hasDraft(next.id) ? "Continue" : "Start reading"))) : null,
     h("div", { class: "chips" }, chip("todo", "To do"), chip("handed", "Handed in"), chip("marked", "Marked")),
     list.length
       ? h("ul", { class: "card-grid" }, list.map((m) => readingCard(m)))

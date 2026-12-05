@@ -740,7 +740,8 @@ async function renderMarking(id) {
       if (p && p.ticks && kq) extra.crit = Object.fromEntries(pointsOf(kq).map((c) => [c.id, p.ticks.has(c.id)]));
       if (copied.has(rq.question_id)) extra.copied = copied.get(rq.question_id);
       if (p && p.level) extra.writing = { level: p.level };
-      if (p && p.marks && p.marks.length) { extra.marks = savedMarks(String(rq.answer ?? ""), p.marks); extra.tags = tagsOf(extra.marks); }
+      // Students can read this record: nothing in it says which marks the AI suggested.
+      if (p && p.marks && p.marks.length) { extra.marks = savedMarks(String(rq.answer ?? ""), p.marks).map(({ by, ...m }) => m); extra.tags = tagsOf(extra.marks); }
       return Object.keys(extra).length ? { ...rq, ...extra } : rq;
     }) };
     const out = { ...result, student_name: sub.student_name, student_id: sub.student_id, released: result.status === "complete" };

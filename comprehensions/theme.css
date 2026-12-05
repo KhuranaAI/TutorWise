@@ -1,0 +1,66 @@
+/* TutorWise workbook theme (Dec 2026). Loaded last, on top of player.css,
+   teacher/teacher.css and app.css.
+   Idea: a reading workbook marked by a tutor's red pen. Brand navy, teal and
+   gold stay; red is kept for the tutor's marks only; answers sit on
+   exercise-book paper (blue rules, red margin line). Body type is Atkinson
+   Hyperlegible, made to be easy to read; headings stay Poppins. */
+:root {
+  --page: #eef2f6;          /* the desk */
+  --paper: #ffffff;
+  --line: #d9e0e8;
+  --ink: #1b2233;
+  --muted: #586274;
+  --pen: #c62828;           /* the tutor's red pen: marks only */
+  --rule: #c9d9ec;          /* exercise-book lines */
+  --margin: #e8a0a0;        /* exercise-book margin line */
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(16, 32, 64, .06), 0 2px 8px rgba(16, 32, 64, .05);
+  font-family: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --rule: #2a3444; --margin: #6b3434; --pen: #ff6b6b; --shadow: 0 1px 2px rgba(0,0,0,.4); }
+}
+body { font-size: 1.04rem; line-height: 1.55; }
+
+/* Calmer labels: sentence case, no tracking. */
+.eyebrow, .rq-skill, .rq-label, .mk-label, .list th { text-transform: none; letter-spacing: 0; }
+.eyebrow { font-size: .9rem; }
+.rq-label, .mk-label { font-size: .9rem; color: var(--muted); }
+.list th { font-size: .88rem; font-weight: 700; }
+
+/* Cards: one quiet edge instead of a shadow under everything. */
+.rcard, .next-up, .mark-row, .skill-card, .module-card, .stu-card { box-shadow: none; }
+.rcard:hover, .rcard:focus-visible, .mark-row:hover, .stu-card:hover { transform: none; border-color: var(--navy); }
+.hero { background: var(--navy); }
+
+/* ---- the memorable thing: answers on exercise-book paper ---- */
+.paper-answer:not(.blank):not(.small), .rq-answer.marked, .fix-answer, .written textarea {
+  --lh: 2.4rem;
+  line-height: var(--lh);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(90deg, transparent 2.6rem, var(--margin) 2.6rem, var(--margin) calc(2.6rem + 2px), transparent calc(2.6rem + 2px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px), var(--rule) var(--lh));
+  background-attachment: local;
+  padding: 0 1rem 0 3.4rem;
+  border-radius: 6px;
+}
+.paper-answer:not(.blank):not(.small) { font-size: 1.25rem; border: 1px solid var(--line); min-height: calc(var(--lh) * 2); }
+.rq-answer.marked, .fix-answer { font-size: 1.1rem; border: 1px solid var(--line); }
+.written textarea { font-size: 1.1rem; min-height: calc(var(--lh) * 3); padding-top: 0; }
+
+/* The tutor's red pen. */
+.mk-circle { border-color: var(--pen); border-radius: 48% 52% 46% 54% / 60% 50% 54% 44%; }
+.mk-highlight { background: color-mix(in srgb, var(--pen) 13%, transparent); border-bottom-color: var(--pen); }
+.mk-n, .mk-chip { background: var(--pen); }
+.mk-kind.mk-circle { border-color: var(--pen); }
+.paper-answer .w:hover { background: color-mix(in srgb, var(--pen) 9%, transparent); }
+
+/* Marking rows: the page and its panel read as one sheet. */
+.mk-row { box-shadow: var(--shadow); }
+.mk-panel { background: #f7f9fb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mk-panel { background: var(--page); } }
+
+/* Visible keyboard focus everywhere. */
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -379,7 +379,7 @@ function renderResult(mod, r) {
   const qById = new Map(mod.questions.map((q) => [q.question_id, q]));
   return h("section", { class: "result" },
     h("h2", {}, "Demo grading"),
-    h("p", { class: "muted" }, "Shown only in demo mode. Multiple choice is marked automatically; written answers wait for the tutor (or AI marker) and are shown with their marking guide."),
+    h("p", { class: "muted" }, "Shown only in demo mode. Multiple choice is marked automatically; written answers wait for the tutor and are shown with their marking guide."),
     h("p", { class: "score-line" },
       r.marks_pending
         ? [h("strong", {}, `${r.marks_awarded} / ${r.total_marks}`), ` so far · ${r.marks_pending} mark${r.marks_pending === 1 ? "" : "s"} still to be graded by the tutor`]
