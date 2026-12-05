@@ -736,3 +736,16 @@ agent jobs as plain text, connector code he can run himself.
 - All agentruns and queue items cleared on his word (nothing was real yet); backup kept outside the repo. Connector copy cleared too.
 - Makeup Balance report: tiles, grouped student rows with coloured hours pills, tap for a Billed / Came / Owed table;
   change proposals as "Name old → new" cards with Approve change / Keep. Format in agents/README.md.
+
+## Phase A — "nothing gets lost, Jarvis gets to you" (Dec 5)
+Connector 0.4 (runs 24/7 on Cloudflare; same code runs on the home server later):
+- Every new task is checked against open tasks (word overlap with light stemming); a similar one comes back as
+  "already on the list: … — same thing, or add anyway?". `jarvis_log_done {items}` ticks every matching task and
+  records anything else as done (so done reports always count). `jarvis_plan_today {items, note}` rebuilds today's
+  plan in his order (matched or added), synced to HQ as `plans/<today>`.
+- Reminders: `jarvis_remind {text, at, task?, urgent?}`; a cron every 5 min pushes due reminders to his phone through
+  ntfy (topic kept as a Worker secret). Linked to a task, it nudges again at 10 am daily (3 times) until the task is done.
+  `jarvis_snooze` ("don't bug me for 2 hours") holds all but urgent ones; `jarvis_reminders`, `jarvis_cancel_reminder`.
+- Check-ins: phone notification "Tell Jarvis what you did" at set times (default 1:05 pm and 6:35 pm on work days;
+  `jarvis_checkins` changes them); never during quiet time, written-off days or a snooze.
+- Server instructions now tell voice Claude to turn every statement into the right tool call, never only a note.
