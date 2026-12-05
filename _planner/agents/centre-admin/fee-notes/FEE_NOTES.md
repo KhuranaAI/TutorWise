@@ -55,8 +55,8 @@ A revision is always the complete message.
 - Every correction the owner makes while reviewing notes becomes a rule in this file, so he never has to repeat it.
 - Makeup lessons owed (positive balance) go on every note, whatever the plan.
 - Extra hours (negative makeup balance: the student did more hours than their plan covers) are billed. Hourly plans:
-  at their hourly rate. Monthly and quarterly plans: at the plan's hourly equivalent, rounded up to the next dollar
-  (monthly fee ÷ hours per month; e.g. $450 for 8 h = $56.25, billed $57/h). On the note, under the subscription
+  at their hourly rate. Monthly and quarterly plans: at the plan's hourly equivalent, rounded up to the next $5
+  (monthly fee ÷ hours per month; e.g. $450 for 8 h = $56.25, billed $60/h). On the note, under the subscription
   line: "Extra hours (<month>): <n> hour(s) × $<rate> = $<x>". Add the charge to the current month (`add_charge`
   tuition with hours, dry run, his yes). Tell the Makeup Balance helper those hours are settled.
 - Standing discounts on record: one quarterly student keeps 10% off, worked as 2 × the 2-a-week quarterly price
