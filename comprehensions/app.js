@@ -22,7 +22,8 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, s
 import { renderModule, h, showError } from "./player.js?v=5"; // bump with index.html
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS, readingNo } from "./skills.js?v=3";
 import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
-import { shapeMarks } from "./marks.js?v=1";
+import { shapeMarks } from "./marks.js?v=2";
+import { MARK_KINDS, pieces, cleanMarks } from "./marking-core.js?v=1";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
 
 const CFG = window.TUTORWISE_CONFIG;
@@ -121,7 +122,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=9");
+  await import("./teacher/teacher.js?v=10");
 }
 
 async function openStudent() {
@@ -262,7 +263,7 @@ function renderReadings() {
     next && V.filter === "todo" ? h("button", { type: "button", class: "next-up", onclick: () => openModule(next) },
       cover(next, "next-img"),
       h("span", { class: "next-text" },
-        h("span", { class: "eyebrow" }, isReturned(next.id) ? "Your tutor sent this back: try again" : hasDraft(next.id) ? "Keep going" : "Up next"),
+        h("span", { class: "eyebrow" }, isReturned(next.id) ? (student.returned.get(next.id).fix ? "Your tutor marked this: fix the marked parts" : "Your tutor sent this back: try again") : hasDraft(next.id) ? "Keep going" : "Up next"),
         h("span", { class: "next-title" }, next.title),
         isReturned(next.id) && student.returned.get(next.id).note ? h("span", { class: "back-line" }, `"${student.returned.get(next.id).note}"`) : null,
         h("span", { class: "muted" }, `${readingNo(next)} · Grade ${next.grade} · ${cap(next.genre || next.type)} · ${next.q.length} questions · ${next.marks} marks`),
@@ -278,7 +279,7 @@ function readingCard(m) {
   const g = student.grades.get(m.id);
   const pill = st === "marked" ? h("span", { class: "pill pill-ok" }, `${g.marks_awarded}/${g.total_marks}`)
     : st === "handed" ? h("span", { class: "pill pill-wait" }, "Handed in")
-    : st === "returned" ? h("span", { class: "pill pill-wait" }, "Try again")
+    : st === "returned" ? h("span", { class: "pill pill-wait" }, student.returned.get(m.id).fix ? "Fix these" : "Try again")
     : st === "started" ? h("span", { class: "pill pill-go" }, "Started") : null;
   const go = () => {
     if (st === "marked") { V.tab = "marks"; V.open = g.submission_id; return render(); }
@@ -312,6 +313,20 @@ function renderMarks() {
         }))
       : h("p", { class: "empty" }, "No marks yet. After you hand in a reading, your tutor marks it and your mark shows here.")));
   window.scrollTo(0, 0);
+}
+
+// A student's answer with the tutor's marks drawn on it (red circles on words,
+// highlights on phrases), then the numbered list of what to fix.
+function markedAnswer(answer, marks, cls = "rq-answer") {
+  const a = String(answer ?? "");
+  const list = cleanMarks(a, marks || []);
+  return [
+    h("p", { class: `${cls} marked` }, ...pieces(a, list).map((x) => (x.mark
+      ? h("span", { class: `mk mk-${MARK_KINDS[x.mark.kind].shape}` }, x.text, h("sup", { class: "mk-n" }, String(x.n)))
+      : x.text))),
+    list.length ? h("ol", { class: "mk-list" }, list.map((m, i) => h("li", {},
+      h("span", { class: "mk-chip" }, String(i + 1)), " ", h("strong", {}, MARK_KINDS[m.kind].label), m.fix ? `: ${m.fix}` : ""))) : null,
+  ];
 }
 
 async function renderReview(subId) {
@@ -348,10 +363,11 @@ async function renderReview(subId) {
           h("span", { class: "rq-score" }, `${r.score}/${r.max_marks}`)),
         skill ? h("p", { class: "rq-skill" }, skill.name) : null,
         h("p", { class: "rq-label" }, "Your answer"),
-        h("p", { class: "rq-answer" }, mc ? optText(q, r.answer) : String(r.answer ?? "").trim() || "No answer"),
+        mc || !String(r.answer ?? "").trim() ? h("p", { class: "rq-answer" }, mc ? optText(q, r.answer) : "No answer") : markedAnswer(r.answer, r.marks),
+        !mc && r.writing?.level ? h("p", { class: "rq-skill" }, `Writing: level ${r.writing.level} of 4`) : null,
         mc && !full ? [h("p", { class: "rq-label" }, "Correct answer"), h("p", { class: "rq-answer good" }, optText(q, r.correct_option)),
           r.feedback ? h("p", { class: "rq-note" }, r.feedback) : null] : null,
-        !mc && r.reasoning ? [h("p", { class: "rq-label" }, "Your tutor's comment"), h("p", { class: "rq-note" }, r.reasoning.replace(/^AI:\s*/, ""))] : null,
+        !mc && r.reasoning ? [h("p", { class: "rq-label" }, "Next step"), h("p", { class: "rq-note" }, r.reasoning.replace(/^AI:\s*/, ""))] : null,
         !mc && !full && r.rubric?.model_answer ? h("details", { class: "rq-model" }, h("summary", {}, "See a full-mark answer"), h("p", {}, r.rubric.model_answer)) : null);
     })));
   window.scrollTo(0, 0);
@@ -472,10 +488,16 @@ async function openModule(m) {
   renderModule(null, mod); // draws its own top bar, with "← My readings" from CFG.onBack
   if (isReturned(m.id)) {
     const back = student.returned.get(m.id);
+    // Sent back to fix: show each answer to fix with the tutor's marks on it.
+    const toFix = back.fix ? (back.grade.questions || []).filter((r) => (back.questions || []).includes(r.question_id)) : [];
     document.querySelector("form.questions")?.prepend(h("div", { class: "back-note", role: "note" },
-      h("strong", {}, "Your tutor asked you to work on this again."),
+      h("strong", {}, back.fix ? "Fix these, then hand it in again." : "Your tutor asked you to work on this again."),
       back.note ? h("p", {}, `"${back.note}"`) : null,
-      h("p", {}, "Your answers are still here. Fix them, then press Hand in again.")));
+      toFix.map((r) => h("div", { class: "fix-q" },
+        h("p", { class: "rq-label" }, `Question ${r.number}`),
+        markedAnswer(r.answer, r.marks, "fix-answer"),
+        r.reasoning ? h("p", { class: "rq-note" }, r.reasoning.replace(/^AI:\s*/, "")) : null)),
+      h("p", {}, back.fix ? "Your answers are below. Fix the marked parts. Your mark stays the same; your writing level can go up." : "Your answers are still here. Fix them, then press Hand in again.")));
   }
   window.scrollTo(0, 0);
 }
@@ -547,8 +569,10 @@ export function demoGrades(catalog, ids, studentId, tag = "") {
       const points = written && q[3] <= 3 ? Array.from({ length: q[3] }, (_, n) => ({ id: `c${n + 1}`, marks: 1,
         criterion: n === 0 ? "States the idea" : "Gives one detail from the passage that supports it" })) : null;
       return { question_id: q[0], number: q[1], type: written ? "short_answer" : "multiple_choice", max_marks: q[3], score,
-        answer: written ? "A made-up answer for the preview." : "b", correct_option: written ? undefined : "c",
-        reasoning: written ? "Preview comment: you found one detail; add the second." : null, status: "graded",
+        answer: written ? "i think the fox was patient becuase it waited by the river" : "b", correct_option: written ? undefined : "c",
+        reasoning: written ? "Add a second detail from the passage to prove your idea." : null, status: "graded",
+        ...(written ? { writing: { level: 2 }, marks: [{ start: 0, end: 1, kind: "capital", fix: "I", tag: "capital-start", by: "tutor" },
+          { start: 28, end: 35, kind: "spelling", fix: "because", tag: null, by: "tutor" }] } : {}),
         ...(points ? { rubric: { marking_criteria: points }, crit: Object.fromEntries(points.map((c, n) => [c.id, n < score])) } : {}),
         ...(written ? { copied: (i + j) % 4 === 0 ? 0.85 : 0.1 } : {}) };
     });
@@ -574,6 +598,9 @@ if (DEMO === "student") {
   // Made-up records, shaped like the database's, go through the same
   // shapeMarks() a real sign-in uses.
   const marked = demoGrades(catalog, ids.slice(0, 7), "demo");
+  // The newest marked reading was sent back to fix its first written answer.
+  const fixIt = marked[marked.length - 1];
+  fixIt.fix = { questions: [fixIt.questions.find((q) => q.type !== "multiple_choice").question_id], note: "Fix the circled words, then hand it in again.", at: "2026-12-01T10:00:00Z" };
   const again = catalog.byId.get(ids[9]); // sent back by the tutor, with the first try's answers
   const away = catalog.byId.get(ids[8]);  // work "in the cloud" this browser has never seen
   Object.assign(student, shapeMarks({
@@ -581,7 +608,8 @@ if (DEMO === "student") {
     grades: [...marked,
       { submission_id: "demo-back", module_id: again.id, student_id: "demo", status: "returned", released: true, questions: [], graded_at: "2026-11-30T16:00:00.000Z",
         returned: { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z" } }],
-    subs: [...marked.map((g, i) => ({ submission_id: g.submission_id, module_id: g.module_id, submitted_at: `2026-11-${10 + i}T09:00:00.000Z` })),
+    subs: [...marked.map((g, i) => ({ submission_id: g.submission_id, module_id: g.module_id, submitted_at: `2026-11-${10 + i}T09:00:00.000Z`,
+      answers: g.questions.map((q) => ({ question_id: q.question_id, answer: q.answer })) })),
       { submission_id: "demo-wait", module_id: ids[7], submitted_at: "2026-11-27T15:30:00.000Z" }, // handed in, not marked yet
       { submission_id: "demo-back", module_id: again.id, started_at: "2026-11-29T15:00:00.000Z", submitted_at: "2026-11-29T15:30:00.000Z",
         answers: again.q.map((q) => ({ question_id: q[0], answer: q[2] === "mc" ? "a" : "first try answer" })) }],

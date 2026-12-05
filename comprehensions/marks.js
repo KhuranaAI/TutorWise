@@ -15,7 +15,8 @@
 //   grades    Map(reading id -> newest finished grade), each with .when
 //   handed    Set(reading id)   handed in and not sent back
 //   subs      Map(submission id -> hand-in)
-//   returned  Map(reading id -> { note, at, sub })   sent back to work on again
+//   returned  Map(reading id -> { note, at, sub })   sent back to work on again;
+//             with fix: true, questions, grade when it was marked and sent back to fix
 
 export function shapeMarks({ work = [], grades = [], subs = [], cloud = [], handedHere = [] } = {}) {
   const out = { work: new Map(), cloud: new Map(), grades: new Map(), handed: new Set(handedHere || []), subs: new Map(), returned: new Map() };
@@ -46,10 +47,19 @@ export function shapeMarks({ work = [], grades = [], subs = [], cloud = [], hand
   }
   for (const [mid, sub] of newest) {
     const r = sentBack.get(sub.submission_id);
-    if (!r) continue;
-    out.returned.set(mid, { note: (r.returned && r.returned.note) || "", at: (r.returned && r.returned.at) || r.graded_at, sub });
-    out.handed.delete(mid);
-    out.grades.delete(mid);
+    if (r) {
+      out.returned.set(mid, { note: (r.returned && r.returned.note) || "", at: (r.returned && r.returned.at) || r.graded_at, sub });
+      out.handed.delete(mid);
+      out.grades.delete(mid);
+      continue;
+    }
+    // Marked and sent back to fix: the mark stands, and the reading is "to do"
+    // again with the marked answers, until the student hands in the fix.
+    const g = out.grades.get(mid);
+    if (g && g.fix && g.submission_id === sub.submission_id) {
+      out.returned.set(mid, { note: g.fix.note || "", at: g.fix.at || g.graded_at, sub, fix: true, questions: g.fix.questions || [], grade: g });
+      out.handed.delete(mid);
+    }
   }
 
   // Levels follow the order the work was done in, not the order it was marked in.

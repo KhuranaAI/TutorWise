@@ -90,6 +90,20 @@ test("records in the wrong list cannot pass as something else", () => {
   assert.equal(s.work.size, 0, "unfinished work must not become module work");
 });
 
+test("marked and sent back to fix: the mark stands and the reading is to do again", () => {
+  const g = { ...grade("h1", "R10", "2026-12-02T10:00:00Z"), fix: { questions: ["q3"], note: "Fix the circled words.", at: "2026-12-02T10:00:00Z" } };
+  const s = shapeMarks({ grades: [g], subs: [sub("h1", "R10", "2026-12-01T09:00:00Z")] });
+  assert.ok(s.grades.has("R10"), "the mark still shows");
+  assert.equal(s.returned.get("R10").fix, true);
+  assert.deepEqual(s.returned.get("R10").questions, ["q3"]);
+  assert.equal(s.returned.get("R10").note, "Fix the circled words.");
+  assert.ok(!s.handed.has("R10"));
+  // Once the fix is handed in, it is waiting for the tutor again.
+  const after = shapeMarks({ grades: [g], subs: [sub("h1", "R10", "2026-12-01T09:00:00Z"), sub("h2", "R10", "2026-12-03T09:00:00Z")] });
+  assert.ok(!after.returned.has("R10"));
+  assert.ok(after.handed.has("R10") && after.grades.has("R10"));
+});
+
 test("nothing at all is fine", () => {
   const s = shapeMarks();
   assert.equal(s.grades.size + s.handed.size + s.subs.size + s.cloud.size + s.work.size + s.returned.size, 0);

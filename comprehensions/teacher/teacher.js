@@ -19,6 +19,7 @@ import {
   readingNo, numbered,
 } from "../skills.js?v=3";
 import { SKILL_MODULES } from "../modules/list.js?v=1";
+import { MARK_KINDS, WORD_KINDS, PHRASE_KINDS, words, cleanMarks, pieces, addMark, savedMarks, tagsOf, markText } from "../marking-core.js?v=1";
 
 const STUDENT_URL = "https://tutorwise.ca/comprehensions/";
 const app = document.getElementById("app");
@@ -233,8 +234,9 @@ function fullModule(id) {
 // ---------- shell ----------------------------------------------------------
 function statusOf(sub) {
   const g = S.grades.get(sub.submission_id);
-  if (!g) return { label: "Not marked", cls: "st-new", todo: true };
+  if (!g) return fixedFrom(sub) ? { label: "Fixed: check it", cls: "st-new", todo: true } : { label: "Not marked", cls: "st-new", todo: true };
   if (g.status === "returned") return { label: "Sent back", cls: "st-off", todo: false };
+  if (g.fix) return { label: `${g.marks_awarded}/${g.total_marks} · sent back to fix`, cls: "st-off", todo: false };
   if (g.status !== "complete") return { label: `${g.marks_awarded}/${g.total_marks} · ${g.marks_pending} to mark`, cls: "st-part", todo: true };
   return { label: `${g.marks_awarded}/${g.total_marks} · ${g.percent}%`, cls: "st-done", todo: false };
 }
@@ -400,10 +402,50 @@ function renderHandins() {
 }
 
 // ---------- marking one hand-in ---------------------------------------------
+// Laid out like a marked page: each answer on the left in large type, where a
+// click on a word draws a red circle and a drag across words draws a highlight;
+// its marking panel on the right (points, score, writing level, next step).
+// See ../marking-core.js for the marks themselves.
+
+// The hand-in this one fixes, when the tutor marked an earlier one and sent it
+// back to fix: the student's newest earlier hand-in of the same reading whose
+// grade asked for a fix.
+function fixedFrom(sub) {
+  let best = null;
+  for (const s of S.subs) {
+    if (s.student_id !== sub.student_id || s.module_id !== sub.module_id || s.submission_id === sub.submission_id) continue;
+    if (String(s.submitted_at || "") >= String(sub.submitted_at || "")) continue;
+    if (!best || String(s.submitted_at || "") > String(best.submitted_at || "")) best = s;
+  }
+  const g = best && S.grades.get(best.submission_id);
+  return g && g.fix ? { sub: best, grade: g } : null;
+}
+
+const NOT_CHECKED_NOTE = "Check your work before handing it in: fix your spelling, capitals and punctuation, then hand it in again.";
+const FIX_NOTE = "Fix the circled and highlighted parts, then hand it in again.";
+
+// Layout preview only: a made-up AI reply in the same shape as the real one.
+function demoAi(key, byQ) {
+  const suggestions = key.questions.filter((q) => q.type !== "multiple_choice").map((q) => {
+    const a = String(byQ.get(q.question_id)?.answer ?? "");
+    const w = words(a);
+    const marks = [];
+    if (w[0]) marks.push({ start: w[0].core.start, end: w[0].core.end, kind: "capital", fix: "Start with a capital", tag: "capital-start" });
+    if (w.length > 6) marks.push({ start: w[4].core.start, end: w[6].core.end, kind: "unclear", fix: "Say which detail you mean", tag: null });
+    return { question_id: q.question_id, score: Math.max(0, q.marks - 1), points: null, reason: "PREVIEW: misses the second detail.", marks, next_step: "Add one detail from the passage to prove it.", writing: { level: 2 } };
+  });
+  return { data: { suggestions, verdict: "self_check", verdict_reason: "PREVIEW: many careless slips across the answers.", summary: "PREVIEW summary." } };
+}
+
+let markMenu = null; // the one open word-mark menu
+function closeMarkMenu() { if (markMenu) { markMenu.remove(); markMenu = null; } }
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMarkMenu(); });
+document.addEventListener("pointerdown", (e) => { if (markMenu && !markMenu.contains(e.target) && !e.target.closest(".paper-answer")) closeMarkMenu(); });
+
 async function renderMarking(id) {
+  closeMarkMenu();
   const sub = S.subs.find((s) => s.submission_id === id);
   if (!sub) { S.open = null; return render(); }
-  const mod = null; // the answer key carries the passage
   let key = S.answerKeys.get(sub.module_id);
   if (!key) {
     app.replaceChildren(h("p", { class: "loading" }, "Loading answer key…"));
@@ -415,170 +457,252 @@ async function renderMarking(id) {
     if (S.open !== id) return; // moved on while loading
   }
 
-  // Start from saved marks, or auto-mark fresh (multiple choice + blanks).
   const stored = S.grades.get(id);
   const sentBack = stored && stored.status === "returned" ? stored.returned || {} : null;
   const saved = sentBack ? null : stored; // a sent-back hand-in has no marks
   const base = saved || gradeSubmission(key, sub);
   const byQ = new Map(base.questions.map((q) => [q.question_id, q]));
-  // question_id -> {score, note, ticks} chosen in this view. `ticks` is the set of
-  // marking points earned, or null when the mark was typed in without ticking.
+  const from = fixedFrom(sub); // this hand-in is the student's fix of an earlier, marked one
+  const firstQ = from ? new Map((from.grade.questions || []).map((q) => [q.question_id, q])) : null;
+
+  // question_id -> { score, ticks, marks, level, next, ai } chosen in this view.
+  // `ticks` is the set of marking points earned, or null when the mark was given without ticking.
   const picks = new Map();
   const pointsOf = (q) => q.marking_criteria || [];
-  // A full mark means every point; zero means none; anything between is unknown.
-  // The AI's ticked points when it gave them; otherwise all, none or unknown from the score.
-  const aiTicks = (q, sg) => (Array.isArray(sg.points) && pointsOf(q).length ? new Set(sg.points) : ticksFor(q, sg.score));
   const ticksFor = (q, score) => (!pointsOf(q).length ? null : score === q.marks ? new Set(pointsOf(q).map((c) => c.id)) : score === 0 ? new Set() : null);
-  for (const q of base.questions) {
-    if (q.type === "multiple_choice" || q.status !== "graded" || q.method === "blank") continue;
-    const kq = key.questions.find((x) => x.question_id === q.question_id);
-    const ticks = kq && q.crit ? new Set(pointsOf(kq).filter((c) => q.crit[c.id]).map((c) => c.id)) : kq ? ticksFor(kq, q.score) : null;
-    picks.set(q.question_id, { score: q.score, note: q.reasoning || "", ticks, writing: q.writing || null });
+  const aiTicks = (q, sg) => (Array.isArray(sg.points) && pointsOf(q).length ? new Set(sg.points) : ticksFor(q, sg.score));
+  const written = key.questions.filter((q) => q.type !== "multiple_choice");
+  for (const q of written) {
+    const g = byQ.get(q.question_id);
+    if (!g || g.method === "blank") continue;
+    const prior = firstQ && firstQ.get(q.question_id);
+    if (prior && prior.status === "graded") {
+      // A fix keeps the first try's score; only the writing is marked again.
+      picks.set(q.question_id, { score: prior.score, ticks: null, marks: [], level: null, next: "", locked: true, prior });
+      continue;
+    }
+    if (g.status !== "graded") continue;
+    const ticks = q.marking_criteria && g.crit ? new Set(pointsOf(q).filter((c) => g.crit[c.id]).map((c) => c.id)) : ticksFor(q, g.score);
+    picks.set(q.question_id, { score: g.score, ticks, marks: g.marks || [], level: g.writing?.level ?? null, next: g.reasoning || "" });
   }
-  const aiWriting = new Map(); // question_id -> {level, note} from the AI, kept with the mark when saved
+  const pickOf = (qid) => { if (!picks.has(qid)) picks.set(qid, { score: null, ticks: null, marks: [], level: null, next: "" }); return picks.get(qid); };
   const grams = passageGrams(key.passage_paragraphs);
   const copied = new Map(); // question_id -> share of the answer lifted from the passage
 
-  const totalTop = h("strong", {});
-  const totalBottom = h("strong", {});
-  const saveMsg = h("span", { class: "save-msg", role: "status" });
+  // ---- top bar
+  const total = h("strong", { class: "mk-total" });
+  const barMsg = h("span", { class: "save-msg", role: "status" });
   function tally() {
     let got = 0, open = 0;
     for (const q of key.questions) {
       const g = byQ.get(q.question_id);
       const p = picks.get(q.question_id);
-      if (p) got += p.score;
+      if (p && p.score != null) got += p.score;
       else if (q.type === "multiple_choice" || g.method === "blank") got += g.score ?? 0;
       else open += q.marks;
     }
-    const text = open
-      ? `${got} / ${key.total_marks} so far · ${plural(open, "mark")} left to mark`
-      : `${got} / ${key.total_marks} · ${Math.round((got / key.total_marks) * 1000) / 10}%`;
-    totalTop.textContent = text;
-    totalBottom.textContent = text;
+    total.textContent = open ? `${got} / ${key.total_marks} · ${plural(open, "mark")} to go` : `${got} / ${key.total_marks} · ${Math.round((got / key.total_marks) * 100)}%`;
   }
 
-  const minutes = sub.started_at && sub.submitted_at ? Math.round((new Date(sub.submitted_at) - new Date(sub.started_at)) / 60000) : null;
-  const passage = h("details", { class: "passage-ref" },
-    h("summary", {}, "Show the passage"),
-    (mod?.passage_paragraphs || key.passage_paragraphs).map((p) => h("p", {}, h("strong", {}, `[${p.n}] `), p.text)));
+  // ---- passage drawer
+  const drawer = h("aside", { class: "mk-drawer", hidden: true, "aria-label": "Passage" },
+    h("div", { class: "mk-drawer-head" }, h("strong", {}, key.title || "Passage"),
+      h("button", { type: "button", class: "btn-mini", onclick: () => { drawer.hidden = true; } }, "Close")),
+    (key.passage_paragraphs || []).map((p) => h("p", {}, h("strong", { class: "pn" }, `[${p.n}] `), p.text)));
+  const passageBtn = h("button", { type: "button", class: "btn-secondary", onclick: () => { drawer.hidden = !drawer.hidden; } }, "Passage");
 
-  const aiHooks = new Map(); // question_id -> (suggestion) => void
-  const cards = key.questions.map((q) => {
+  // ---- one row per question
+  const rows = new Map(); // question_id -> { paint }
+  const rowEls = key.questions.map((q) => {
     const g = byQ.get(q.question_id);
-    const answer = g.answer;
-    const head = h("div", { class: "mq-head" },
-      h("span", { class: "q-num" }, `${q.number}.`),
-      h("p", { class: "q-text" }, q.text),
-      h("span", { class: "q-marks" }, `[${q.marks}]`));
+    const answer = String(g.answer ?? "");
+    const head = h("p", { class: "paper-q" }, h("span", { class: "q-num" }, `${q.number}.`), " ", q.text, h("span", { class: "q-marks" }, ` [${q.marks}]`));
 
     if (q.type === "multiple_choice") {
       const chosen = q.options.find((o) => o.key === answer);
       const right = answer === q.correct_option;
       const correct = q.options.find((o) => o.key === q.correct_option);
-      return h("section", { class: `mq ${right ? "ok" : "bad"}` }, head,
-        h("p", { class: "mq-answer" }, chosen ? `(${chosen.key}) ${chosen.text}` : "No answer"),
-        h("p", { class: "mq-auto" }, right ? `Correct · ${q.marks}/${q.marks}` : `Marked automatically · 0/${q.marks} · answer is (${correct.key}) ${correct.text}`),
-        !right && answer && q.distractor_notes?.[answer] && h("p", { class: "muted small" }, q.distractor_notes[answer]));
+      return h("section", { class: "mk-row mc" },
+        h("div", { class: "paper" }, head, h("p", { class: "paper-answer" }, chosen ? `(${chosen.key}) ${chosen.text}` : "No answer")),
+        h("div", { class: "mk-panel" }, h("p", { class: `mk-auto ${right ? "ok" : "bad"}` }, right ? `Correct · ${q.marks}/${q.marks}` : `0/${q.marks} · answer is (${correct.key})`),
+          !right && answer && q.distractor_notes?.[answer] ? h("p", { class: "muted small" }, q.distractor_notes[answer]) : null));
     }
 
-    // Written answer: score buttons + rubric.
-    const note = h("input", { type: "text", class: "mq-note", placeholder: "Comment (optional; the student sees it with their mark)", "aria-label": `Note for question ${q.number}`,
-      value: picks.get(q.question_id)?.note || "",
-      oninput: (e) => { const p = picks.get(q.question_id); if (p) p.note = e.target.value; } });
-    const scoreBtns = h("div", { class: "scores", role: "radiogroup", "aria-label": `Mark for question ${q.number}` });
-    const card = h("section", { class: "mq" });
-    const aiLine = h("p", { class: "mq-ai", hidden: true });
-    aiHooks.set(q.question_id, (sg) => {
-      aiLine.hidden = false;
-      if (sg.writing) aiWriting.set(q.question_id, sg.writing);
-      aiLine.replaceChildren(h("strong", {}, `AI suggests ${sg.score}/${q.marks}: `), sg.reason,
-        picks.get(q.question_id)?.score !== sg.score
-          ? h("button", { type: "button", class: "btn-mini", onclick: () => {
-              picks.set(q.question_id, { score: sg.score, note: note.value || `AI: ${sg.reason}`, ticks: aiTicks(q, sg) });
-              note.value = picks.get(q.question_id).note; paint(); tally(); aiHooks.get(q.question_id)(sg);
-            } }, "Use this")
-          : h("span", { class: "muted small" }, " (filled in; press Save marks to keep it)"),
-        // Writing is judged apart from the mark: it never changes the score.
-        sg.writing ? h("span", { class: "ai-writing" }, h("strong", {}, `Writing: level ${sg.writing.level} of 4. `), sg.writing.note,
-          h("button", { type: "button", class: "btn-mini", onclick: () => {
-            note.value = [note.value.trim(), `Writing: ${sg.writing.note}`].filter(Boolean).join(" ");
-            const p = picks.get(q.question_id); if (p) p.note = note.value;
-          } }, "Add to comment")) : null);
+    const blank = !answer.trim();
+    const share = blank ? null : copiedShare(answer, grams);
+    if (share != null) copied.set(q.question_id, share);
+    const p0 = picks.get(q.question_id);
+    const locked = !!(p0 && p0.locked);
+
+    // The answer, drawn with its marks.
+    const paperAnswer = h("div", { class: `paper-answer${blank ? " blank" : ""}`, lang: "en" });
+    const markList = h("ol", { class: "mk-list" });
+    function drawAnswer() {
+      const p = picks.get(q.question_id);
+      const marks = (p && p.marks) || [];
+      if (blank) { paperAnswer.replaceChildren("No answer"); markList.replaceChildren(); return; }
+      const nodes = [];
+      for (const piece of pieces(answer, marks)) {
+        if (piece.mark) {
+          const m = piece.mark;
+          nodes.push(h("span", { class: `mk mk-${MARK_KINDS[m.kind].shape}${m.by === "ai" ? " by-ai" : ""}`, "data-ms": String(m.start), title: markText(m), tabindex: "0",
+            onclick: (e) => { e.stopPropagation(); openMenu(e.currentTarget, m.start, m.end, m); },
+            onkeydown: (e) => { if (e.key === "Enter") openMenu(e.currentTarget, m.start, m.end, m); } },
+            piece.text, h("sup", { class: "mk-n", "aria-hidden": "true" }, String(piece.n))));
+          continue;
+        }
+        // Unmarked text: one span per word so a click can mark it.
+        nodes.push(...wordNodes(piece.text, piece.start));
+      }
+      paperAnswer.replaceChildren(...nodes);
+      markList.replaceChildren(...cleanMarks(answer, marks).map((m, i) => h("li", {},
+        h("span", { class: `mk-chip mk-${MARK_KINDS[m.kind].shape}` }, String(i + 1)), " ", h("strong", {}, MARK_KINDS[m.kind].label),
+        m.fix ? `: ${m.fix}` : "", m.by === "ai" ? h("span", { class: "muted small" }, " (AI)") : null,
+        h("button", { type: "button", class: "btn-x", "aria-label": `Remove mark ${i + 1}`, onclick: () => { setMarks(cleanMarks(answer, marks).filter((x) => x !== m)); } }, "×"))));
+    }
+    // Word spans for a stretch of unmarked text starting at `from` in the answer.
+    function wordNodes(text, from) {
+      const out = [];
+      let at = 0;
+      for (const w of words(text)) {
+        if (w.start > at) out.push(text.slice(at, w.start));
+        const s = from + w.core.start, e = from + w.core.end;
+        out.push(h("span", { class: "w", "data-s": String(s), "data-e": String(e), onclick: (ev) => {
+          if (String(window.getSelection() || "").trim().length > w.text.length) return; // a drag, handled on pointerup
+          openMenu(ev.currentTarget, s, e, null);
+        } }, w.text));
+        at = w.end;
+      }
+      if (at < text.length) out.push(text.slice(at));
+      return out;
+    }
+    function setMarks(list) { pickOf(q.question_id).marks = savedMarks(answer, list); drawAnswer(); }
+    // Drag across words: highlight the whole words touched.
+    paperAnswer.addEventListener("pointerup", () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !paperAnswer.contains(sel.anchorNode)) return;
+      const ends = [sel.anchorNode, sel.focusNode].map((n) => (n.nodeType === 3 ? n.parentElement : n)).map((el) => el && el.closest("[data-s],[data-ms]"));
+      if (ends.some((x) => !x)) return;
+      const pos = (el) => (el.dataset.s != null ? [Number(el.dataset.s), Number(el.dataset.e)] : (() => { const m = (picks.get(q.question_id).marks || []).find((x) => x.start === Number(el.dataset.ms)); return [m.start, m.end]; })());
+      const [a, b] = ends.map(pos);
+      const s = Math.min(a[0], b[0]), e = Math.max(a[1], b[1]);
+      if (e - s < 2) return;
+      openMenu(ends[1], s, e, null, true);
     });
-    // One tick box per marking point (each is worth one mark). Ticking adds up
-    // the mark; pressing a number still works and ticks all or none.
+    function openMenu(anchor, s, e, existing, phrase) {
+      closeMarkMenu();
+      const fix = h("input", { type: "text", maxlength: "60", placeholder: "Fix (optional), e.g. because", value: existing?.fix || "" });
+      const kinds = phrase ? [...PHRASE_KINDS, ...WORD_KINDS] : [...WORD_KINDS, ...PHRASE_KINDS];
+      const add = (kind) => {
+        const list = (picks.get(q.question_id)?.marks || []).filter((m) => m !== existing);
+        setMarks(addMark(answer, list, { start: s, end: e, kind, fix: fix.value.trim(), tag: null, by: "tutor" }));
+        window.getSelection()?.removeAllRanges(); closeMarkMenu();
+      };
+      markMenu = h("div", { class: "mk-menu", role: "dialog", "aria-label": `Mark "${answer.slice(s, e)}"` },
+        h("p", { class: "mk-menu-word" }, `“${answer.slice(s, e).slice(0, 60)}”`),
+        h("div", { class: "mk-kinds" }, kinds.map((k) => h("button", { type: "button", class: `mk-kind mk-${MARK_KINDS[k].shape}${existing?.kind === k ? " on" : ""}`, onclick: () => add(k) }, MARK_KINDS[k].label))),
+        fix,
+        existing ? h("button", { type: "button", class: "btn-mini danger", onclick: () => { setMarks((picks.get(q.question_id).marks || []).filter((m) => m !== existing)); closeMarkMenu(); } }, "Remove mark") : null);
+      document.body.append(markMenu);
+      const r = anchor.getBoundingClientRect();
+      const w = Math.min(340, window.innerWidth - 16);
+      markMenu.style.width = `${w}px`;
+      markMenu.style.left = `${Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - w - 8))}px`;
+      markMenu.style.top = `${r.bottom + window.scrollY + 6}px`;
+      fix.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && existing) add(existing.kind); });
+      markMenu.querySelector("button")?.focus();
+    }
+
+    // ---- the marking panel
+    const panel = h("div", { class: "mk-panel" });
+    const scoreBtns = h("div", { class: "scores", role: "radiogroup", "aria-label": `Mark for question ${q.number}` });
+    for (let s = 0; s <= q.marks; s++) scoreBtns.append(h("button", { type: "button", role: "radio", "data-s": String(s), "aria-checked": "false", disabled: locked,
+      onclick: () => { const p = pickOf(q.question_id); p.score = s; p.ticks = ticksFor(q, s); paint(); tally(); } }, String(s)));
     const points = pointsOf(q);
-    const boxes = new Map(); // point id -> checkbox
-    const tickHint = h("p", { class: "small muted", hidden: true }, "This mark was typed in. Tick the points that were earned to record which ones.");
-    const tickList = points.length ? h("ul", { class: "ticks", "aria-label": `Marking points for question ${q.number}` }, points.map((c) => {
+    const boxes = new Map();
+    const tickList = points.length && !locked ? h("ul", { class: "ticks" }, points.map((c) => {
       const box = h("input", { type: "checkbox", onchange: () => {
         const t = new Set([...boxes].filter(([, b]) => b.checked).map(([pid]) => pid));
-        picks.set(q.question_id, { score: points.filter((x) => t.has(x.id)).reduce((a, x) => a + x.marks, 0), note: note.value, ticks: t });
+        const p = pickOf(q.question_id); p.ticks = t; p.score = points.filter((x) => t.has(x.id)).reduce((a, x) => a + x.marks, 0);
         paint(); tally();
       } });
       boxes.set(c.id, box);
-      return h("li", {}, h("label", { class: "tick" }, box,
-        h("span", {}, c.criterion, pointKind(c.criterion) === "evidence" ? h("span", { class: "tag-ev", title: HABITS.evidence.what }, "evidence") : null)));
+      return h("li", {}, h("label", { class: "tick" }, box, h("span", {}, c.criterion)));
     })) : null;
+    const levelBtns = h("div", { class: "levels-pick", role: "radiogroup", "aria-label": `Writing level for question ${q.number}` },
+      [1, 2, 3, 4].map((l) => h("button", { type: "button", role: "radio", "data-l": String(l), "aria-checked": "false",
+        onclick: () => { const p = pickOf(q.question_id); p.level = p.level === l ? null : l; paint(); } }, String(l))));
+    const next = h("textarea", { class: "mk-next", rows: "2", maxlength: "140", placeholder: "One next step for the student",
+      value: p0?.next || "", oninput: (e) => { pickOf(q.question_id).next = e.target.value; } });
+    const aiLine = h("p", { class: "mk-ai", hidden: true });
+    const guide = h("details", { class: "rubric" }, h("summary", {}, "Marking guide"),
+      q.rubric_levels?.length ? h("ul", { class: "levels" }, [...q.rubric_levels].sort((a, b) => b.score - a.score).map((l) => h("li", {}, h("strong", {}, `${l.score}: `), l.descriptor))) : null,
+      q.grading_notes ? h("p", { class: "small" }, h("strong", {}, "Notes: "), q.grading_notes) : null,
+      q.model_answer ? h("p", { class: "small" }, h("strong", {}, "Model answer: "), q.model_answer) : null,
+      q.evidence_paragraphs?.length ? h("p", { class: "small muted" }, `Evidence in paragraph ${q.evidence_paragraphs.join(", ")}`) : null);
+    panel.append(...[
+      locked ? h("p", { class: "mk-locked" }, `Score from the first try: ${p0.score}/${q.marks}. Mark the writing again.`) : null,
+      h("div", { class: "mk-field" }, h("span", { class: "mk-label" }, "Score"), scoreBtns),
+      tickList,
+      h("div", { class: "mk-field" }, h("span", { class: "mk-label" }, "Writing"), levelBtns),
+      next, aiLine, guide].filter(Boolean));
     function paint() {
       const p = picks.get(q.question_id);
       scoreBtns.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(p?.score === Number(b.dataset.s))));
+      levelBtns.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(p?.level === Number(b.dataset.l))));
       for (const [pid, b] of boxes) b.checked = !!(p && p.ticks && p.ticks.has(pid));
-      tickHint.hidden = !(p && points.length && !p.ticks);
-      card.classList.toggle("pending", !p && g.method !== "blank");
+      next.value = p?.next || "";
+      row.classList.toggle("pending", !(p && p.score != null) && g.method !== "blank");
     }
-    for (let s = 0; s <= q.marks; s++) {
-      scoreBtns.append(h("button", { type: "button", role: "radio", "data-s": String(s), "aria-checked": "false",
-        onclick: () => { picks.set(q.question_id, { score: s, note: note.value, ticks: ticksFor(q, s) }); paint(); tally(); } }, String(s)));
-    }
-    const blank = !String(answer ?? "").trim();
-    const share = blank ? null : copiedShare(answer, grams);
-    if (share != null) copied.set(q.question_id, share);
-    const rubric = h("details", { class: "rubric", open: true },
-      h("summary", {}, "Marking guide"),
-      q.rubric_levels?.length && h("ul", { class: "levels" }, [...q.rubric_levels].sort((a, b) => b.score - a.score).map((l) => h("li", {}, h("strong", {}, `${l.score}: `), l.descriptor))),
-      q.grading_notes && h("p", { class: "small" }, h("strong", {}, "Notes: "), q.grading_notes),
-      q.model_answer && h("p", { class: "small" }, h("strong", {}, "Model answer: "), q.model_answer),
-      q.evidence_paragraphs?.length && h("p", { class: "small muted" }, `Evidence in paragraph ${q.evidence_paragraphs.join(", ")}`));
-    card.append(...[head,
-      h("p", { class: `mq-answer${blank ? " blank" : ""}` }, blank ? "No answer (0 marks unless you change it)" : answer),
-      share != null && share >= COPIED_AT ? h("p", { class: "mq-copied" }, `Mostly copied from the passage (${Math.round(share * 100)}% of the words).`) : null,
-      aiLine,
-      tickList, tickHint,
-      h("div", { class: "mq-mark" }, h("span", { class: "small muted" }, "Mark:"), scoreBtns, note),
-      rubric].filter(Boolean));
-    card.addEventListener("ai-refresh", paint);
-    paint();
-    return card;
+    const firstTry = from && !blank ? (() => {
+      const before = (from.sub.answers || []).find((a) => a.question_id === q.question_id)?.answer;
+      const pq = firstQ.get(q.question_id);
+      return before && before !== answer ? h("details", { class: "mk-first" }, h("summary", {}, "First try"),
+        h("div", { class: "paper-answer small" }, ...pieces(before, pq?.marks || []).map((x) => (x.mark ? h("span", { class: `mk mk-${MARK_KINDS[x.mark.kind].shape}` }, x.text) : x.text)))) : before === answer ? h("p", { class: "mk-locked" }, "Not changed in the fix.") : null;
+    })() : null;
+    const row = h("section", { class: "mk-row" },
+      h("div", { class: "paper" }, head, paperAnswer,
+        share != null && share >= COPIED_AT ? h("p", { class: "mq-copied" }, `Mostly copied from the passage (${Math.round(share * 100)}% of the words).`) : null,
+        markList, firstTry),
+      panel);
+    rows.set(q.question_id, {
+      paint, drawAnswer,
+      ai: (sg) => {
+        const p = pickOf(q.question_id);
+        if (!p.locked && p.score == null) { p.score = sg.score; p.ticks = aiTicks(q, sg); }
+        if (!(p.marks || []).length && sg.marks?.length) p.marks = sg.marks.map((m) => ({ ...m, by: "ai" }));
+        if (!p.next && sg.next_step) p.next = sg.next_step;
+        if (p.level == null && sg.writing?.level) p.level = sg.writing.level;
+        aiLine.hidden = false;
+        aiLine.replaceChildren(h("strong", {}, `AI: ${sg.score}/${q.marks}. `), sg.reason || "");
+        drawAnswer(); paint();
+      },
+    });
+    drawAnswer(); paint();
+    return row;
   });
+  tally();
 
-  const aiMsg = h("span", { class: "save-msg", role: "status" });
-  const hasWritten = key.questions.some((q) => q.type !== "multiple_choice" && String(byQ.get(q.question_id)?.answer ?? "").trim());
+  // ---- AI
+  const verdictBox = h("div", { class: "mk-verdict", hidden: true });
+  const hasWritten = written.some((q) => String(byQ.get(q.question_id)?.answer ?? "").trim());
   const aiBtn = h("button", { type: "button", class: "btn-secondary", onclick: async () => {
-    aiBtn.disabled = true; aiMsg.textContent = "Asking the AI… (up to a minute)";
+    aiBtn.disabled = true; barMsg.textContent = "Asking the AI… (up to a minute)";
     try {
-      const { data } = await suggestMarks({ submission_id: id });
-      let filled = 0;
-      for (const sg of data.suggestions || []) {
-        if (!aiHooks.has(sg.question_id)) continue;
-        if (!picks.has(sg.question_id)) {
-          const kq = key.questions.find((x) => x.question_id === sg.question_id);
-          picks.set(sg.question_id, { score: sg.score, note: `AI: ${sg.reason}`, ticks: kq ? aiTicks(kq, sg) : null }); filled++;
-        }
-        aiHooks.get(sg.question_id)(sg);
-      }
-      cards.forEach((c) => c.dispatchEvent(new Event("ai-refresh")));
+      const { data } = window.TW_DEMO ? demoAi(key, byQ) : await suggestMarks({ submission_id: id });
+      for (const sg of data.suggestions || []) rows.get(sg.question_id)?.ai(sg);
       tally();
-      aiMsg.textContent = filled
-        ? `Filled in ${plural(filled, "suggestion")}. Check each one, change any you disagree with, then press Save marks.`
-        : "Suggestions are shown under each answer. Nothing was saved.";
-      aiSummary.hidden = !data.writing_summary;
-      aiSummary.replaceChildren(h("strong", {}, "Writing overall (AI): "), data.writing_summary || "");
+      barMsg.textContent = "AI marks are filled in. Check them, change what you disagree with, then save.";
+      verdictBox.hidden = false;
+      verdictBox.className = `mk-verdict ${data.verdict === "self_check" ? "warn" : ""}`;
+      verdictBox.replaceChildren(
+        data.verdict === "self_check" ? h("strong", {}, "AI: looks like it wasn't checked. ") : h("strong", {}, "AI: "),
+        data.verdict === "self_check" ? (data.verdict_reason || "") : (data.summary || data.verdict_reason || ""),
+        data.verdict === "self_check" ? h("button", { type: "button", class: "btn-mini", onclick: () => notChecked() }, "Send back: not checked") : null);
     } catch (e) {
       console.error(e);
       const m = String(e.message || "");
-      aiMsg.textContent = m === "setup" ? "AI marking isn't set up yet (the OpenRouter key is missing or wrong)."
+      barMsg.textContent = m === "setup" ? "AI marking isn't set up yet (the OpenRouter key is missing or wrong)."
         : m === "credits" ? "The OpenRouter account is out of credit. Add credit at openrouter.ai, then try again."
         : m === "busy" || e.code === "functions/resource-exhausted" ? "The AI is busy or today's limit is used up. Try again later."
         : m === "nothing" ? "There are no written answers to mark."
@@ -587,74 +711,97 @@ async function renderMarking(id) {
         : "The AI couldn't make suggestions this time. Please mark it yourself or try again.";
     }
     aiBtn.disabled = false;
-  } }, "Suggest marks with AI");
+  } }, "Mark with AI");
 
-  const aiSummary = h("p", { class: "mq-ai", hidden: true });
-
-  // Send the hand-in back so the student can work on it again. Their answers
-  // return to them as a draft; this attempt stays here for comparison.
-  const backNote = h("input", { type: "text", class: "mq-note", maxlength: "500", placeholder: "Note for the student (optional): what to fix", "aria-label": "Note for the student" });
-  const backMsg = h("span", { class: "save-msg", role: "status" });
-  const backBtn = h("button", { type: "button", class: "btn-secondary", onclick: async () => {
+  // ---- send back without marks: not checked
+  async function notChecked(note = NOT_CHECKED_NOTE) {
     if (saved && !confirm("This hand-in already has saved marks. Sending it back removes them. Go on?")) return;
-    backBtn.disabled = true; backMsg.textContent = "Sending back…";
+    barMsg.textContent = "Sending back…";
     const now = new Date().toISOString();
     // No questions are stored: the student can read this record, so it must not carry the marking guide.
     const record = { schema: RESULT_SCHEMA, status: "returned", released: true, questions: [],
       module_id: sub.module_id, resource_id: sub.resource_id ?? null, submission_id: id, graded_at: now,
-      returned: { note: backNote.value.trim(), at: now }, student_name: sub.student_name, student_id: sub.student_id };
+      returned: { note, at: now }, student_name: sub.student_name, student_id: sub.student_id };
     try {
       if (window.TW_DEMO) S.grades.set(id, record); // preview: nothing is saved
       else await setDoc(doc(db, "grades", id), { ...record, marked_by: S.user.email, marked_at: serverTimestamp() });
       S.open = null; render();
-    } catch (e) { console.error(e); backBtn.disabled = false; backMsg.textContent = "Couldn't send it back. Check your connection and try again."; }
-  } }, "Send back to work on again");
+    } catch (e) { console.error(e); barMsg.textContent = "Couldn't send it back. Check your connection and try again."; }
+  }
+  const notCheckedBtn = h("button", { type: "button", class: "btn-secondary", title: NOT_CHECKED_NOTE, onclick: () => notChecked() }, "Not checked: send back");
 
-  const saveBtn = h("button", { type: "button", class: "btn-primary", onclick: async () => {
-    // The send-back and the marks are one record, so saving marks replaces the send-back.
-    if (sentBack && !confirm("This hand-in was sent back to the student. Saving marks now cancels that: they will see this mark and the reading will leave their to-do list. Go on?")) return;
-    saveBtn.disabled = true; saveMsg.textContent = "Saving…";
+  // ---- save, and save and send back to fix
+  function record(fix) {
+    let result = gradeSubmission(key, sub); // fresh base, then apply every written mark
+    for (const [qid, p] of picks) if (p.score != null) result = applyWrittenScore(result, key, qid, p.score, { method: "teacher", reasoning: p.next.trim() || null });
+    result = { ...result, questions: result.questions.map((rq) => {
+      const p = picks.get(rq.question_id), kq = key.questions.find((x) => x.question_id === rq.question_id);
+      const extra = {};
+      if (p && p.ticks && kq) extra.crit = Object.fromEntries(pointsOf(kq).map((c) => [c.id, p.ticks.has(c.id)]));
+      if (copied.has(rq.question_id)) extra.copied = copied.get(rq.question_id);
+      if (p && p.level) extra.writing = { level: p.level };
+      if (p && p.marks && p.marks.length) { extra.marks = savedMarks(String(rq.answer ?? ""), p.marks); extra.tags = tagsOf(extra.marks); }
+      return Object.keys(extra).length ? { ...rq, ...extra } : rq;
+    }) };
+    const out = { ...result, student_name: sub.student_name, student_id: sub.student_id, released: result.status === "complete" };
+    if (from) out.fix_of = from.sub.submission_id;
+    if (fix) out.fix = fix;
+    return out;
+  }
+  async function save(fix) {
+    if (sentBack && !confirm("This hand-in was sent back to the student. Saving marks now cancels that. Go on?")) return false;
+    const rec = record(fix);
+    if (fix && rec.status !== "complete") { barMsg.textContent = "Give every answer a score before sending it back to fix."; return false; }
+    barMsg.textContent = "Saving…";
     try {
-      let result = gradeSubmission(key, sub); // fresh base, then apply every written mark
-      for (const [qid, p] of picks) result = applyWrittenScore(result, key, qid, p.score, { method: "teacher", reasoning: p.note || null });
-      // Which marking points were earned, and how much of the answer was copied
-      // from the passage: both feed "How the student answers" on the profile.
-      result = { ...result, questions: result.questions.map((rq) => {
-        const p = picks.get(rq.question_id), kq = key.questions.find((x) => x.question_id === rq.question_id);
-        const extra = {};
-        if (p && p.ticks && kq) extra.crit = Object.fromEntries(pointsOf(kq).map((c) => [c.id, p.ticks.has(c.id)]));
-        if (copied.has(rq.question_id)) extra.copied = copied.get(rq.question_id);
-        const w = aiWriting.get(rq.question_id) || (p && p.writing); // the AI's writing level, when it was asked
-        if (w && p) extra.writing = { level: w.level, note: w.note };
-        return Object.keys(extra).length ? { ...rq, ...extra } : rq;
-      }) };
-      const record = { ...result, student_name: sub.student_name, student_id: sub.student_id,
-        released: result.status === "complete" }; // the student sees marks only when marking is finished
-      if (window.TW_DEMO) S.grades.set(id, record); // preview: nothing is saved
-      else await setDoc(doc(db, "grades", id), { ...record, marked_by: S.user.email, marked_at: serverTimestamp() });
-      saveMsg.textContent = result.status === "complete" ? "Saved. The student can now see this mark." : "Saved. Some answers still need a mark.";
-    } catch (e) { console.error(e); saveMsg.textContent = "Couldn't save. Check your connection and try again."; }
-    saveBtn.disabled = false;
-  } }, "Save marks");
+      if (window.TW_DEMO) S.grades.set(id, rec); // preview: nothing is saved
+      else await setDoc(doc(db, "grades", id), { ...rec, marked_by: S.user.email, marked_at: serverTimestamp() });
+      barMsg.textContent = fix ? "Saved and sent back to fix. The student sees the mark and the parts to fix."
+        : rec.status === "complete" ? "Saved. The student can now see this mark." : "Saved. Some answers still need a score.";
+      return true;
+    } catch (e) { console.error(e); barMsg.textContent = "Couldn't save. Check your connection and try again."; return false; }
+  }
+  const saveBtn = h("button", { type: "button", class: "btn-primary", onclick: async () => { saveBtn.disabled = true; await save(null); saveBtn.disabled = false; } }, "Save marks");
 
-  app.replaceChildren(h("section", { class: "panel marking" },
-    h("button", { type: "button", class: "btn-link back", onclick: () => { S.open = null; render(); } }, "← All hand-ins"),
-    h("div", { class: "mark-head" },
-      h("div", {},
-        h("h1", {}, sub.student_name),
-        h("p", { class: "muted" }, `${moduleTitle(sub.module_id)} · handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`)),
-      h("p", { class: "total-line" }, totalTop)),
-    passage,
-    key.questions.some((q) => pointsOf(q).length) ? h("p", { class: "muted small" }, "Tick each marking point the answer earns and the mark adds up by itself. Pressing a number still works: the top number ticks every point and 0 ticks none.") : null,
-    sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `, with the note: "${sentBack.note}"` : ""}. It is waiting for them to hand in again. Leave this attempt unmarked: saving marks here would cancel the send-back.`) : null,
-    h("div", { class: "ai-bar" }, backBtn, backNote, backMsg,
-      h("p", { class: "small muted" }, "Use this when the work is not ready to be marked. The reading goes back on the student's list as \"Try again\" with their answers filled in and your note at the top. This attempt stays in Hand-ins.")),
-    hasWritten ? h("div", { class: "ai-bar" }, aiBtn, aiMsg,
-      h("p", { class: "small muted" }, "The AI only suggests. Nothing counts until you press Save marks. It marks the reading against your marking guide and comments on the writing separately. Only the answers and the marking guide are sent, never the student's name.")) : null,
-    aiSummary,
-    cards,
-    h("div", { class: "save-bar" }, totalBottom, saveMsg, saveBtn)));
-  tally();
+  // Send back to fix: pick the answers to fix (those below level 3 or with marks), add a note.
+  const fixPanel = h("div", { class: "mk-fix", hidden: true });
+  const fixBtn = h("button", { type: "button", class: "btn-secondary", onclick: () => {
+    fixPanel.hidden = !fixPanel.hidden;
+    if (fixPanel.hidden) return;
+    const boxesF = new Map();
+    const list = written.filter((q) => String(byQ.get(q.question_id)?.answer ?? "").trim()).map((q) => {
+      const p = picks.get(q.question_id);
+      const pre = !!p && ((p.level != null && p.level < 3) || (p.marks || []).length > 0);
+      const b = h("input", { type: "checkbox", checked: pre });
+      boxesF.set(q.question_id, b);
+      return h("label", { class: "tick" }, b, h("span", {}, `Question ${q.number}`, p?.level ? h("span", { class: "muted small" }, ` · writing level ${p.level}`) : null));
+    });
+    const note = h("input", { type: "text", class: "mk-next", maxlength: "200", value: FIX_NOTE });
+    fixPanel.replaceChildren(h("strong", {}, "Send back to fix"),
+      h("p", { class: "small muted" }, "The mark is saved and stays. The student sees your marks on their answers, fixes the ones you pick and hands it in again."),
+      h("div", { class: "mk-fix-qs" }, list), note,
+      h("button", { type: "button", class: "btn-primary", onclick: async (e) => {
+        const qs = [...boxesF].filter(([, b]) => b.checked).map(([qid]) => qid);
+        if (!qs.length) { barMsg.textContent = "Pick at least one answer to fix."; return; }
+        e.currentTarget.disabled = true;
+        if (await save({ questions: qs, note: note.value.trim() || FIX_NOTE, at: new Date().toISOString() })) { S.open = null; render(); }
+        else e.currentTarget.disabled = false;
+      } }, "Save and send back"));
+  } }, "Send back to fix");
+
+  const minutes = sub.started_at && sub.submitted_at ? Math.round((new Date(sub.submitted_at) - new Date(sub.started_at)) / 60000) : null;
+  app.replaceChildren(h("section", { class: "panel marking2" },
+    h("div", { class: "mk-bar" },
+      h("button", { type: "button", class: "btn-link back", onclick: () => { closeMarkMenu(); S.open = null; render(); } }, "← Hand-ins"),
+      h("div", { class: "mk-who" }, h("strong", {}, sub.student_name), h("span", { class: "muted" }, ` · ${moduleTitle(sub.module_id)}`)),
+      total,
+      h("div", { class: "mk-actions" }, passageBtn, hasWritten ? aiBtn : null, notCheckedBtn, fixBtn, saveBtn)),
+    h("p", { class: "mk-sub muted" }, `Handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`,
+      from ? h("span", { class: "pill pill-wait" }, " Fixed: second try") : null, " ", barMsg),
+    sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `: "${sentBack.note}"` : ""}. Waiting for them to hand in again.`) : null,
+    fixPanel, verdictBox,
+    h("p", { class: "mk-help muted small" }, "Click a word to circle it. Drag across words to highlight them. Students see these marks and your next step."),
+    rowEls, drawer));
 }
 
 // ---------- skill matrix ------------------------------------------------------

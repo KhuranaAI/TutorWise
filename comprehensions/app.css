@@ -147,3 +147,7 @@ body.signed-out .topbar .brand img { filter: brightness(0) invert(1); }
 .module-main { display: grid; gap: 5px; min-width: 0; }
 .module-main .bar { margin-top: 4px; }
 @media (max-width: 640px) { .module-card { grid-template-columns: 1fr; } }
+.rq-answer.marked, .fix-answer { line-height: 2; font-size: 1.08rem; }
+.fix-answer { margin: 4px 0; white-space: pre-wrap; }
+.fix-q { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--warn-line); }
+.rq-answer.marked + .mk-list, .fix-q .mk-list { margin: 6px 0 0; }
