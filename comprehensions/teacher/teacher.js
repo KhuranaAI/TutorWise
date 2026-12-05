@@ -140,7 +140,7 @@ if (window.TW_DEMO) {
   const g5 = S.catalog.modules.filter((m) => m.grade === 5).map((m) => m.id);
   const g8 = S.catalog.modules.filter((m) => m.grade === 8).map((m) => m.id);
   S.keys = new Map([
-    ["AAAA", { studentId: "s1", studentName: "Demo Student", username: "demo", modules: g5.slice(0, 14), active: true, mode: "regular" }],
+    ["AAAA", { studentId: "s1", studentName: "Demo Student", studentNumber: "S-0001", username: "demo", modules: g5.slice(0, 14), active: true, mode: "regular" }],
     ["BBBB", { studentId: "s2", studentName: "Sample Guided", username: "sample", modules: g5.slice(0, 3), active: true, mode: "guided" }],
     ["CCCC", { studentId: "s3", studentName: "New Learner", username: "newl", modules: g8.slice(0, 5), active: true, mode: "regular" }],
   ]);
@@ -811,7 +811,7 @@ function renderStudents() {
             h("span", { class: "stu-top" },
               h("span", { class: "avatar", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
               h("span", { class: "stu-name" }, k.studentName,
-                h("span", { class: "muted small" }, k.username ? `@${k.username}` : "no login yet", d.grade ? ` · Grade ${d.grade}` : "")),
+                h("span", { class: "muted small" }, officeNo(k) ? `${officeNo(k)} · ` : "", k.username ? `@${k.username}` : "no login yet", d.grade ? ` · Grade ${d.grade}` : "")),
               k.mode === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null,
               !k.active ? h("span", { class: "status st-off" }, "Off") : null),
             h("span", { class: "stu-nums" },
@@ -828,6 +828,9 @@ function renderStudents() {
 }
 
 // What the open profile was drawn from; when it differs, the record has changed.
+// The office student number (S-0001), copied from the admin portal by an admin
+// tool. The admin portal is its only source: this page shows it and never edits it.
+const officeNo = (k) => (typeof k.studentNumber === "string" && /^S-[0-9]{4,}$/.test(k.studentNumber) ? k.studentNumber : "");
 const profileSig = (id) => { const k = S.keys.get(id); return k ? JSON.stringify([k.modules || [], k.mode || "", !!k.active, k.skillModules || [], k.studentName, k.grade || 0]) : ""; };
 
 // ---------- add a student ----------------------------------------------------
@@ -1002,7 +1005,7 @@ function renderProfile(id) {
     h("span", { class: "avatar big", "aria-hidden": "true" }, k.studentName.slice(0, 1).toUpperCase()),
     h("div", { class: "prof-id" },
       h("h1", {}, k.studentName),
-      h("p", { class: "muted" }, k.username ? `Signs in as ${k.username}` : "No login yet", d.grade ? ` · working at Grade ${d.grade}` : "",
+      h("p", { class: "muted" }, officeNo(k) ? `${officeNo(k)} · ` : "", k.username ? `Signs in as ${k.username}` : "No login yet", d.grade ? ` · working at Grade ${d.grade}` : "",
         d.live ? ` · last active ${agoText(msAgo(d.live))}` : "")),
     h("div", { class: "prof-stats" },
       h("div", { class: "pstat" }, h("strong", {}, `${done}/${assigned.length}`), h("span", {}, "readings done")),
