@@ -23,7 +23,7 @@ import { renderModule, h, showError } from "./player.js?v=6"; // bump with index
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS, readingNo } from "./skills.js?v=3";
 import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
 import { shapeMarks } from "./marks.js?v=2";
-import { MARK_KINDS, pieces, cleanMarks } from "./marking-core.js?v=1";
+import { MARK_KINDS, pieces, cleanMarks } from "./marking-core.js?v=2";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
 
 const CFG = window.TUTORWISE_CONFIG;
@@ -122,7 +122,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=10");
+  await import("./teacher/teacher.js?v=11");
 }
 
 async function openStudent() {
@@ -260,6 +260,18 @@ function renderReadings() {
       h("div", { class: "hero-stats" },
         h("div", { class: "stat" }, ring(mods.length ? (100 * (by.marked.length + by.handed.length)) / mods.length : null, "Readings done"), h("span", {}, "Readings done")),
         h("div", { class: "stat" }, ring(stats.overall.pct, "Average mark"), h("span", {}, "Average mark")))),
+    (() => {
+      const fresh = unreadMarks();
+      if (!fresh.length) return null;
+      const g = fresh[0], m = student.catalog.byId.get(g.module_id);
+      return h("button", { type: "button", class: "new-marks", onclick: () => { V.tab = "marks"; V.open = g.submission_id; render(); } },
+        h("span", { class: "new-marks-pen", "aria-hidden": "true" }, `${g.marks_awarded}/${g.total_marks}`),
+        h("span", { class: "next-text" },
+          h("span", { class: "eyebrow" }, fresh.length > 1 ? `Your tutor marked ${fresh.length} readings` : "Your tutor marked your work"),
+          h("span", { class: "next-title" }, m ? m.title : "Your reading"),
+          h("span", { class: "muted" }, "Read what you did well and what to work on next."),
+          h("span", { class: "btn-primary as-btn" }, "Read my feedback")));
+    })(),
     next && V.filter === "todo" ? h("button", { type: "button", class: "next-up", onclick: () => openModule(next) },
       cover(next, "next-img"),
       h("span", { class: "next-text" },
@@ -329,9 +341,22 @@ function markedAnswer(answer, marks, cls = "rq-answer") {
   ];
 }
 
+// Marks the student hasn't opened yet: shown on the home page until they read the feedback.
+const seenKey = () => `tw-seen-marks-${auth.currentUser?.uid || "demo"}`;
+const seenMarks = () => new Set(String(local.get(seenKey()) || "").split(",").filter(Boolean));
+function markSeen(subId) { const s = seenMarks(); if (!s.has(subId)) { s.add(subId); local.set(seenKey(), [...s].slice(-300).join(",")); } }
+function unreadMarks() {
+  const done = [...student.grades.values()].filter((g) => g.status === "complete" && !g.fix);
+  // The first time on this computer, marks from before this feature count as read.
+  if (local.get(seenKey()) == null && !DEMO) { local.set(seenKey(), done.map((g) => g.submission_id).slice(-300).join(",")); return []; }
+  const s = seenMarks();
+  return done.filter((g) => !s.has(g.submission_id)).sort((a, b) => String(b.graded_at || "").localeCompare(String(a.graded_at || "")));
+}
+
 async function renderReview(subId) {
   const g = [...student.grades.values()].find((x) => x.submission_id === subId);
   if (!g) { V.open = null; return render(); }
+  markSeen(subId);
   const m = student.catalog.byId.get(g.module_id);
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   let mod = null;

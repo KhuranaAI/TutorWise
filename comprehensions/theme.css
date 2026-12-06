@@ -64,3 +64,18 @@ body { font-size: 1.04rem; line-height: 1.55; }
 /* Visible keyboard focus everywhere. */
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Round 2: a different pen mark for each kind of mistake. */
+.mk-wavy, .mk-double, .mk-dashed { text-decoration-line: underline; text-decoration-color: var(--pen); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.mk-wavy { text-decoration-style: wavy; text-decoration-thickness: 1.5px; }
+.mk-double { text-decoration-style: double; text-decoration-thickness: 1.5px; }
+.mk-dashed { text-decoration-style: dashed; }
+.mk-caret { position: relative; }
+.mk-caret::after { content: "^"; position: absolute; right: -.45em; bottom: -.75em; color: var(--pen); font: 700 1.1em/1 "Caveat", "Segoe Print", cursive; pointer-events: none; }
+.mk-kind.mk-wavy, .mk-kind.mk-double, .mk-kind.mk-dashed, .mk-kind.mk-caret { border-color: var(--line); }
+.mk-chip.mk-wavy, .mk-chip.mk-double, .mk-chip.mk-dashed, .mk-chip.mk-caret { text-decoration: none; padding: 0; border: 0; }
+.mk-chip.mk-caret::after { content: none; }
+/* A small key so students and tutors learn the marks. */
+.mk-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: .9rem; color: var(--muted); }
+.mk-legend .mk { color: var(--ink); cursor: default; }
+.written textarea { caret-color: var(--navy); }

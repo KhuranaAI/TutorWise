@@ -1,6 +1,7 @@
 // Marks drawn on a student's answer, the way a teacher marks a page: a red
-// circle on a word (spelling, capital...) or a highlight on a phrase (run-on,
-// fragment...). Each mark is { start, end, kind, fix, tag, by } where start and
+// circle round a misspelt word, a caret for punctuation, a wavy line under
+// grammar, a double line under a capital, a dashed line under word choice, or a
+// highlight on a phrase (run-on, fragment...). Each mark is { start, end, kind, fix, tag, by } where start and
 // end are character positions in the answer, fix is a few words saying what to
 // change, tag is an error tag from skillmap.json (or null) and by is "ai" or
 // "tutor".
@@ -10,19 +11,21 @@
 // Keep KINDS in step with functions/marking.js.
 
 export const MARK_KINDS = {
-  spelling: { label: "Spelling", shape: "circle" },
-  capital: { label: "Capital", shape: "circle" },
-  punctuation: { label: "Punctuation", shape: "circle" },
-  word_choice: { label: "Word choice", shape: "circle" },
-  grammar: { label: "Grammar", shape: "circle" },
-  run_on: { label: "Run-on", shape: "highlight" },
-  fragment: { label: "Fragment", shape: "highlight" },
-  unclear: { label: "Unclear", shape: "highlight" },
-  not_from_text: { label: "Not from the text", shape: "highlight" },
-  copied: { label: "Copied", shape: "highlight" },
+  // Word marks, each drawn the way a teacher's pen would.
+  spelling: { label: "Spelling", shape: "circle", word: true },
+  capital: { label: "Capital", shape: "double", word: true },
+  punctuation: { label: "Punctuation", shape: "caret", word: true },
+  word_choice: { label: "Word choice", shape: "dashed", word: true },
+  grammar: { label: "Grammar", shape: "wavy", word: true },
+  // Phrase marks: a highlight across the words.
+  run_on: { label: "Run-on", shape: "highlight", word: false },
+  fragment: { label: "Fragment", shape: "highlight", word: false },
+  unclear: { label: "Unclear", shape: "highlight", word: false },
+  not_from_text: { label: "Not from the text", shape: "highlight", word: false },
+  copied: { label: "Copied", shape: "highlight", word: false },
 };
-export const WORD_KINDS = Object.keys(MARK_KINDS).filter((k) => MARK_KINDS[k].shape === "circle");
-export const PHRASE_KINDS = Object.keys(MARK_KINDS).filter((k) => MARK_KINDS[k].shape === "highlight");
+export const WORD_KINDS = Object.keys(MARK_KINDS).filter((k) => MARK_KINDS[k].word);
+export const PHRASE_KINDS = Object.keys(MARK_KINDS).filter((k) => !MARK_KINDS[k].word);
 
 // The skill-map tag a kind feeds when the marker gave none.
 const KIND_TAG = { run_on: "run-on", fragment: "fragment" };

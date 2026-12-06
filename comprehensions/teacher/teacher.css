@@ -329,3 +329,89 @@ details.start-more:not([open]) { padding-top: 12px; padding-bottom: 12px; }
   .paper { padding: 16px; }
 }
 .marking2 [hidden], .mk-menu[hidden] { display: none !important; }
+
+/* ---- Round 2 (Dec 2026): the tutor's desk ----
+   Hand-ins are a stack of exercise books, students are book covers with a
+   name label, and every score is written in red pen in the margin. Red stays
+   for marking only; gold means "needs you". */
+:root { --pen-font: "Caveat", "Segoe Print", "Bradley Hand", cursive; }
+
+/* Marking bar: the work on the left, the three ways to finish on the right. */
+.mk-bar { display: grid; gap: 8px; padding: 12px 16px; }
+.mk-bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.mk-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; }
+.mk-tools, .mk-finish { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-status { margin: 0; min-height: 1.4em; font-size: .92rem; color: var(--muted); }
+.mk-total { font: 700 1.9rem/1 var(--pen-font); color: var(--pen); padding: 2px 14px 4px; border: 2px solid var(--pen); border-radius: 50% 46% 52% 48% / 58% 52% 48% 42%; transform: rotate(-3deg); }
+
+/* The score in each answer's margin, in the tutor's hand. */
+.paper { position: relative; }
+.pen-score { position: absolute; top: 14px; right: 18px; font: 700 2rem/1 var(--pen-font); color: var(--pen); transform: rotate(-4deg); pointer-events: none; }
+.paper-q { padding-right: 70px; }
+
+/* Panel: the short guide is the tick list; the rest folds away. */
+.mk-ai { display: grid; gap: 4px; }
+.mk-ai p { margin: 0; }
+.rubric > summary, .rubric-full > summary { cursor: pointer; color: var(--navy); font-weight: 700; }
+.rubric-full { margin-top: 6px; }
+.mk-panel .ticks li { padding: 2px 0; }
+
+/* Send back: one panel, two choices. */
+.mk-fix-head { display: flex; justify-content: space-between; align-items: center; }
+.mk-choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.mk-choice:has(input:checked) { border-color: var(--navy); background: var(--teal-soft); }
+.mk-choice span { display: grid; gap: 2px; }
+.mk-help { display: grid; gap: 6px; }
+.mk-help p { margin: 0; }
+
+/* Hand-ins: a stack of exercise books. The spine colour says what it needs. */
+.list .hi-row td:first-child { box-shadow: inset 6px 0 0 var(--spine, var(--line)); padding-left: 18px; }
+.hi-row.hi-st-new { --spine: var(--gold, #f4b942); }
+.hi-row.hi-st-part { --spine: color-mix(in srgb, var(--gold, #f4b942) 55%, var(--paper)); }
+.hi-row.hi-st-done { --spine: var(--teal); }
+.hi-row.hi-st-off { --spine: #9aa5b5; }
+.hi-row.hi-st-done .status { background: none; color: var(--pen); font: 700 1.35rem/1 var(--pen-font); padding: 0; }
+
+/* Students: exercise-book covers with a name label. */
+.stu-card { padding: 0; overflow: hidden; border-radius: 6px 12px 12px 6px; border-left: 10px solid var(--navy); }
+.stu-card .stu-top { background: var(--navy); color: #fff; padding: 14px 16px 18px; }
+.stu-card .stu-name { background: var(--paper); color: var(--ink); border-radius: 4px; padding: 6px 10px; box-shadow: inset 0 -1px 0 var(--rule), inset 0 -22px 0 -21px var(--rule); }
+.stu-card .stu-name .muted { color: var(--muted); }
+.stu-card .avatar { background: rgba(255,255,255,.16); color: #fff; }
+.stu-card .stu-nums, .stu-card .live-bar, .stu-card .stu-foot { margin-inline: 16px; }
+.stu-card .stu-foot { margin-bottom: 14px; }
+.stu-card.off { border-left-color: #9aa5b5; }
+.stu-card.off .stu-top { background: #6b7686; }
+
+/* Skills as a picture: one line per skill group on a 0-100% scale. */
+.sd { display: grid; gap: 2px; }
+.sd-row, .sd-scale { display: grid; grid-template-columns: minmax(150px, 230px) minmax(160px, 1fr) minmax(170px, 240px); gap: 14px; align-items: center; }
+.sd-row { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.sd-row:last-of-type { border-bottom: 0; }
+.sd-name { font-weight: 600; color: var(--heading); line-height: 1.3; }
+.sd-sub .sd-name { padding-left: 20px; font-weight: 400; color: var(--muted); font-size: .92rem; }
+.sd-total .sd-name { color: var(--navy); }
+.sd-track { position: relative; height: 22px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--bad-soft) 0 60%, var(--warn-soft) 60% 80%, var(--ok-soft) 80% 100%); }
+.sd-sub .sd-track { height: 14px; }
+.sd-bar { position: absolute; left: 0; top: 5px; bottom: 5px; border-radius: 0 4px 4px 0; }
+.sd-sub .sd-bar { top: 3px; bottom: 3px; }
+.sd-bar.lv-strong, .sd-bar-key.lv-strong { background: var(--ok); }
+.sd-bar.lv-ok, .sd-bar-key.lv-ok { background: #d99a00; }
+.sd-bar.lv-weak, .sd-bar-key.lv-weak { background: var(--bad); }
+.sd-bar.early { opacity: .5; }
+.sd-dot { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); box-sizing: border-box; cursor: default; }
+.sd-dot:hover { transform: scale(1.5); }
+.sd-dot.static { position: static; display: inline-block; margin: 0; vertical-align: middle; }
+.sd-bar-key { display: inline-block; width: 18px; height: 10px; border-radius: 2px; vertical-align: middle; margin-left: 6px; }
+.sd-now { font-variant-numeric: tabular-nums; }
+.sd-lv { font-size: .82rem; padding: 1px 8px; border-radius: 999px; color: var(--ink); }
+.sd-lv.lv-strong { background: var(--ok-soft); color: var(--ink); } .sd-lv.lv-ok { background: var(--warn-soft); color: var(--ink); } .sd-lv.lv-weak { background: var(--bad-soft); color: var(--ink); }
+.sd-tr { font-size: .85rem; white-space: nowrap; }
+.sd-scale { padding-bottom: 2px; }
+.sd-ticks { position: relative; height: 1.1em; font-size: .75rem; color: var(--muted); }
+.sd-ticks span { position: absolute; transform: translateX(-50%); }
+.sd-ticks span:first-child { transform: none; } .sd-ticks span:last-child { transform: translateX(-100%); }
+.sd-head { margin: 12px 0 0; font-weight: 700; color: var(--muted); }
+.sd-key { margin-top: 10px; }
+@media (max-width: 700px) { .sd-row, .sd-scale { grid-template-columns: 1fr; gap: 4px; } .sd-scale { display: none; } }

@@ -151,3 +151,9 @@ body.signed-out .topbar .brand img { filter: brightness(0) invert(1); }
 .fix-answer { margin: 4px 0; white-space: pre-wrap; }
 .fix-q { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--warn-line); }
 .rq-answer.marked + .mk-list, .fix-q .mk-list { margin: 6px 0 0; }
+
+/* New marks: the score in red pen, and one button to read the feedback. */
+.new-marks { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 18px; align-items: center; background: var(--paper); border: 2px solid var(--pen, #c62828); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 14px; width: 100%; }
+.new-marks:hover, .new-marks:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pen, #c62828) 20%, transparent); }
+.new-marks-pen { flex: none; font: 700 2.2rem/1 "Caveat", "Segoe Print", cursive; color: var(--pen, #c62828); padding: 6px 14px 8px; border: 2px solid var(--pen, #c62828); border-radius: 50% 46% 52% 48% / 58% 52% 48% 42%; transform: rotate(-4deg); }
+.new-marks .next-text { display: grid; gap: 4px; }
