@@ -854,11 +854,17 @@ async function renderMarking(id) {
     sendBtn.disabled = true;
     if (await send(null)) leave();
     sendBtn.disabled = false;
-  } }, wasSent ? "Send changes to student" : "Send to student");
+  } }, wasSent ? "Send changes to student" : "Marked: send feedback");
 
   // Send back: either "not checked, redo it" (no marks) or "fix these answers" (marked, then fixed).
   const backPanel = h("div", { class: "mk-fix", hidden: true });
   function openSendBack(mode = "fix") {
+    // "Marked: needs corrections" only once every answer has a score.
+    if (mode === "fix" && record(null, true).status !== "complete") {
+      barMsg.textContent = "Give every answer a score first.";
+      rowEls.find((r) => r.classList.contains("pending"))?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     backPanel.hidden = false;
     const boxesF = new Map();
     const list = written.filter((q) => String(byQ.get(q.question_id)?.answer ?? "").trim()).map((q) => {
@@ -868,13 +874,13 @@ async function renderMarking(id) {
       boxesF.set(q.question_id, b);
       return h("label", { class: "tick" }, b, h("span", {}, `Question ${q.number}`, p?.level ? h("span", { class: "muted small" }, ` · writing level ${p.level}`) : null));
     });
-    const choice = (v, label, help) => h("label", { class: "mk-choice" }, h("input", { type: "radio", name: "back-mode", value: v, checked: mode === v, onchange: () => openSendBack(v) }),
-      h("span", {}, h("strong", {}, label), h("span", { class: "muted small" }, help)));
     const note = h("input", { type: "text", class: "mk-next", maxlength: "200", value: mode === "redo" ? NOT_CHECKED_NOTE : FIX_NOTE, "aria-label": "Note to the student" });
     backPanel.replaceChildren(
-      h("div", { class: "mk-fix-head" }, h("strong", {}, "Send back"), h("button", { type: "button", class: "btn-mini", onclick: () => { backPanel.hidden = true; } }, "Cancel")),
-      choice("fix", "Fix these answers", " The mark is sent and stays. The student fixes the answers you pick and hands it in again."),
-      choice("redo", "Not checked: redo it", " No mark yet. The student checks the whole thing and hands it in again."),
+      h("div", { class: "mk-fix-head" }, h("strong", {}, mode === "redo" ? "Not checked: send back to redo" : "Marked: needs corrections"),
+        h("button", { type: "button", class: "btn-mini", onclick: () => { backPanel.hidden = true; } }, "Cancel")),
+      h("p", { class: "muted small" }, mode === "redo"
+        ? "No mark yet. The student checks the whole thing and hands it in again."
+        : "The student sees the mark and the feedback, then corrects the answers you tick and hands it in again."),
       mode === "fix" ? h("div", { class: "mk-fix-qs" }, list) : "",
       note,
       h("button", { type: "button", class: "btn-primary", onclick: async (e) => {
@@ -885,7 +891,7 @@ async function renderMarking(id) {
         if (!qs.length) { barMsg.textContent = "Pick at least one answer to fix."; btn.disabled = false; return; }
         if (await send({ questions: qs, note: note.value.trim() || FIX_NOTE, at: new Date().toISOString() })) leave();
         else btn.disabled = false;
-      } }, mode === "redo" ? "Send back to redo" : "Send back to fix"));
+      } }, mode === "redo" ? "Send back to redo" : "Send mark and corrections"));
     backPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   async function notChecked(note) {
@@ -900,7 +906,8 @@ async function renderMarking(id) {
     try { await write(rec); dirty = false; leave(); }
     catch (e) { console.error(e); barMsg.textContent = "Couldn't send it back. Check your connection and try again."; }
   }
-  const backBtn = h("button", { type: "button", class: "btn-secondary", onclick: () => (backPanel.hidden ? openSendBack() : (backPanel.hidden = true)) }, "Send back…");
+  const backBtn = h("button", { type: "button", class: "btn-primary", onclick: () => openSendBack("fix") }, "Marked: needs corrections");
+  const redoBtn = h("button", { type: "button", class: "btn-link", onclick: () => openSendBack("redo") }, "Not checked? Send back to redo");
 
   const minutes = sub.started_at && sub.submitted_at ? Math.round((new Date(sub.submitted_at) - new Date(sub.started_at)) / 60000) : null;
   app.replaceChildren(h("section", { class: "panel marking2" },
@@ -910,7 +917,7 @@ async function renderMarking(id) {
         h("div", { class: "mk-who" }, h("strong", {}, sub.student_name), h("span", { class: "muted" }, ` · ${moduleTitle(sub.module_id)}`)),
         total),
       h("div", { class: "mk-actions" },
-        h("div", { class: "mk-tools" }, passageBtn, hasWritten ? aiBtn : null),
+        h("div", { class: "mk-tools" }, passageBtn, hasWritten ? aiBtn : null, redoBtn),
         h("div", { class: "mk-finish" }, laterBtn, backBtn, sendBtn)),
       h("p", { class: "mk-status" }, barMsg)),
     h("p", { class: "mk-sub muted" }, `Handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`,
