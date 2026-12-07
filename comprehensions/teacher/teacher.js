@@ -437,7 +437,8 @@ function demoAi(key, byQ) {
     if (w.length > 4) marks.push({ start: w[3].core.start, end: w[3].core.end, kind: "grammar", fix: "Use the past tense", tag: null });
     if (w.length > 8) marks.push({ start: w[5].core.start, end: w[8].core.end, kind: "unclear", fix: "Say which detail you mean", tag: null });
     return { question_id: q.question_id, score: Math.max(0, q.marks - 1), points: null, reason: "PREVIEW: names the first reason but not the second one from paragraph 3.",
-      strengths: "PREVIEW: clear first sentence that answers the question.", model_answer: "PREVIEW: a full Level 4 answer would appear here.",
+      did_well: "PREVIEW: You answered the question in your first sentence.", teacher_guide: "PREVIEW: 1: first reason. 1: second reason from paragraph 3.",
+      model_answer: q.model_answer || "",
       marks, next_step: "Add one detail from the passage to prove it.", writing: { level: 2 } };
   });
   return { data: { suggestions, verdict: "self_check", verdict_reason: "PREVIEW: many careless slips across the answers.", summary: "PREVIEW summary." } };
@@ -666,9 +667,11 @@ async function renderMarking(id) {
       aiLine.replaceChildren(...[
         h("p", {}, h("strong", {}, `AI suggested ${aiSg.score}/${q.marks}`), differs ? h("span", { class: "muted" }, ` · you gave ${p.score}`) : null),
         aiSg.reason ? h("p", { class: "small" }, aiSg.reason) : null,
-        aiSg.strengths ? h("p", { class: "small" }, h("strong", {}, "Did well: "), aiSg.strengths) : null,
+        (aiSg.did_well || aiSg.strengths) ? h("p", { class: "small" }, h("strong", {}, "Did well: "), aiSg.did_well || aiSg.strengths) : null,
         aiMarks.length ? h("p", { class: "small muted" }, "AI marks: ", aiMarks.map((m) => `${MARK_KINDS[m.kind].label} “${answer.slice(m.start, m.end)}”${m.fix ? ` → ${m.fix}` : ""}`).join(" · ")) : null,
-        aiSg.model_answer ? h("details", { class: "small" }, h("summary", {}, "AI's Level 4 answer"), h("p", {}, aiSg.model_answer)) : null].filter(Boolean));
+        // teacher_guide: the AI's 20-word cut of the marking guide. The model
+        // answer it returns is the key's own, already shown under "Model answer".
+        aiSg.teacher_guide ? h("p", { class: "small muted" }, h("strong", {}, "Quick guide: "), aiSg.teacher_guide) : null].filter(Boolean));
     }
     function paint() {
       const p = picks.get(q.question_id);
