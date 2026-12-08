@@ -757,6 +757,7 @@ body:not(.desk) .rt .nltag{margin:4px 6px 0 0}
 .balchgh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 2px}.balchgh b{font:700 18px var(--disp);margin-right:4px}.balarr{color:var(--mute);font-size:18px}
 .balwhy{font-size:14px;margin:4px 0}
 .balrow summary .grow{flex:1 1 auto;min-width:0}.baltab td.num{white-space:nowrap}
+.buyc{margin-top:10px}.buyr{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}.buyr .ck{width:24px;height:24px;flex:none}
 </style>
 
 <div id="app"><div class="wrap">
@@ -2465,7 +2466,7 @@ const seedOf=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const vary=(arr,key)=>arr[seedOf(today()+key)%arr.length];
 const dayDoc=d=>S.days.get(d)||{};
 S.notes=[];S.people=[];S.hab=new Map();S.pat=null;S.nextSkip=[];
-const BUILD=85;
+const BUILD=86;
 const DH=id=>`<span class="dh" data-drag="${id}" aria-label="Drag to reorder" title="Drag to reorder"><svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg></span>`;
 /* his own ranking (dragged in Tasks) decides between two ranked items */
 const ordBoth=(a,b)=>Number.isFinite(a.ord)&&Number.isFinite(b.ord)?a.ord-b.ord:0;
@@ -2927,7 +2928,7 @@ function brainToday(){FM.clear();const top=$('brainBox'),el=$('brainBox2');if(!t
   if(S.stale)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">This copy of Jarvis is out of date</div><div class="m">A newer version is open somewhere else. Reload so the two don’t undo each other’s changes.</div><div class="row" style="margin-top:8px"><button class="sm pri" data-act="reload">Reload</button></div></div>`);
   else if(S.ghost&&Date.now()-S.ghost<15*6e4)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">An old copy of Jarvis is open somewhere</div><div class="m">It keeps saving over your day, so this screen can look out of date. Close Jarvis on your other devices (and quit the installed app on your computer), then open it again.</div></div>`);
   else if(S.hot&&Date.now()<S.hot)a.push(`<div class="card warnc" style="margin-top:12px"><div class="t" style="font-size:15px">Catching up</div><div class="m">A lot just came in at once, so I’m holding my own re-planning for a couple of minutes. Everything you do still saves.</div></div>`);
-  {const rc=rvCard();if(rc)a.push(rc);const at=agTodayCard();if(at)a.push(at);const ln=lnTodayCard();if(ln)a.push(ln);try{const sc=sunCard();if(sc)a.push(sc);const nc=nightCard();if(nc)a.push(nc)}catch(e){}}
+  {const rc=rvCard();if(rc)a.push(rc);const at=agTodayCard();if(at)a.push(at);const ln=lnTodayCard();if(ln)a.push(ln);try{const sc=sunCard();if(sc)a.push(sc);const nc=nightCard();if(nc)a.push(nc)}catch(e){}try{const pc=prepCard();if(pc)a.push(pc);const bc=buyCard();if(bc)a.push(bc)}catch(e){}}
   if(nowHM()>=planAt()&&!dd.night&&!offDay(addD(td,1)))a.push(`<div class="card" style="margin-top:12px"><div class="row" style="flex-wrap:nowrap"><div class="grow"><div class="t" style="font-size:15px">Plan tomorrow</div><div class="m">Two minutes: tomorrow’s timeline${notesOf('inbox').length?' and your inbox':''}.</div></div><button class="sm pri" data-act="nightNow">Start</button></div></div>`);
   else if(dd.night&&nowHM()>=planAt())a.push(`<div class="row" style="margin-top:12px"><button class="sm" data-act="nightShow">Tomorrow’s plan</button>${notesOf('inbox').length?`<button class="sm" data-act="notes" data-k="inbox">Inbox · ${notesOf('inbox').length}</button>`:''}</div>`);
   a.push(`<div data-feat="focus">${focusLine()}</div>`);{const hb=S.hab.get(td)||{},left=dailyHabs().filter(h=>!hb[h.k]);if(nowHM()>='20:30'&&left.length&&dd.streakAsk!==td)a.unshift(`<div class="card" style="margin-top:12px"><div class="t" style="font-size:15px">Which streaks did you hit today?</div><div class="chips" style="flex-wrap:wrap;margin-top:8px">${left.map(h=>`<button data-act="habDone" data-k="${h.k}">${esc(h.name)}</button>`).join('')}<button class="ghost" data-act="streakSkip">That’s all</button></div></div>`)}top.innerHTML=a.join('');
@@ -2947,7 +2948,7 @@ function brainToday(){FM.clear();const top=$('brainBox'),el=$('brainBox2');if(!t
   const qp=off?null:quietProjects()[0];if(qp&&qp.p.qnd!==td)c.push(`<h2>Gone quiet</h2><div class="card"><div class="t" style="font-size:15px">${esc(qp.p.name)} <span class="m">· ${qp.q} days</span></div>${qp.p.next?`<div class="m">Next: ${esc(qp.p.next)}</div>`:''}<div class="row" style="margin-top:8px"><button class="sm" data-act="projPlan" data-id="${qp.p.id}">Book time</button><button class="sm ghost" data-act="projPause" data-id="${qp.p.id}">Pause it</button><button class="sm ghost" data-act="projLater" data-id="${qp.p.id}">Not now</button></div></div>`);
   el.innerHTML=c.join('');
   const mb=$('moreBox'),inb=notesOf('inbox').length,app=notesOf('app').length,L=(act,t,sm,k)=>`<button class="lnk" data-act="${act}"${k?` data-k="${k}"`:''}><span class="grow">${t}<small>${sm}</small></span></button>`;
-  if(mb&&!mb.querySelector('[data-brain]'))mb.insertAdjacentHTML('afterbegin',`<div data-brain>${L('goCentre','Centre','Fees, makeups and students')}<h2>Capture</h2>${L('notes','Inbox',inb?inb+' loose thought'+(inb>1?'s':'')+' to sort':'Nothing loose','inbox')}${L('notes','Notes',notesOf('note').length+' kept','note')}${L('notes','App updates',app?app+' ready to copy into your code tool':'Say “Jarvis should…” and it lands here','app')}
+  if(mb&&!mb.querySelector('[data-brain]'))mb.insertAdjacentHTML('afterbegin',`<div data-brain><h2>Capture</h2>${L('notes','Inbox',inb?inb+' loose thought'+(inb>1?'s':'')+' to sort':'Nothing loose','inbox')}${L('notes','Notes',notesOf('note').length+' kept','note')}${L('notes','App updates',app?app+' ready to copy into your code tool':'Say “Jarvis should…” and it lands here','app')}
     <h2>Progress</h2>${L('agents','Agents',(()=>{const w=qWait().length;return (w?w+' waiting for you · ':'')+agents().length+' agents'})())}${L('rvStart','Evening review','Your day, how it went, what’s open, tomorrow')}${L('wins','Wins',winsSince(addD(today(),-6)).length+' finished in the last 7 days')}${L('weekReview','Weekly review','Wins, what slipped, what’s coming')}${L('projects','Projects',(()=>{const a=S.projects.filter(p=>(p.status||'active')==='active');return a.length?a.slice(0,3).map(p=>p.name).join(' · '):'Your ongoing projects and their apps'})())}${L('people','People, chores and projects',`${S.people.length} people · ${[...S.tasks.values()].filter(t=>t.s==='recurring'&&t.every).length} chores · ${S.projects.length} projects`)}<h2>Tools</h2></div>`)}
 /* ---------- Projects: his ongoing projects, each with its app or page one tap away ---------- */
 const appUrl=u=>{u=String(u||'').trim();return /^https:\/\/(claude\.ai|[\w.-]+\.tutorwise\.ca|tutorwise\.ca|docs\.google\.com|drive\.google\.com)\//.test(u)?u:''};
@@ -4841,6 +4842,31 @@ function agBalances(r){const b=(r.balances||[]).slice(),own=b.filter(x=>+x.now>0
     ${(x.months||x.weeks||x.manual||x.lines)?`<details class="balrow"><summary><span class="grow">How it’s worked out</span></summary>${balTable(x)}</details>`:x.body?`<details class="balrow"><summary><span class="grow">Details</span></summary><p class="balnote" style="white-space:pre-wrap">${esc(x.body)}</p></details>`:''}
     ${x.note?`<p class="balnote">${esc(x.note)}</p>`:''}
     <div class="row" style="margin-top:10px;gap:8px"><button class="sm pri" data-act="qiOk" data-id="${x.id}">Approve change</button><button class="sm ghost" data-act="qiNo" data-id="${x.id}">Keep ${esc(hSig(x.old))}</button></div></div>`}}
+/* ---------- v88: lesson prep card, "was it sent?" for message tasks, to-buy strip ---------- */
+const isMsgT=t=>t&&(!!t.msg||/^(message|text|reply|email|e-mail|whatsapp|send|call)\b/i.test(String(t.t||'')));
+const isBuyT=t=>t&&!['done','parked','recurring','idea'].includes(t.s)&&/\b(buy|order|purchase|pick up|get more|restock|refill)\b/i.test(String(t.t||''));
+/* lesson prep: today's students, what they did last time */
+async function prepLoad(){const td=today();if(S.prepAt===td||!mcp||!teachOf(td)||nowHM()<'10:00')return;S.prepAt=td;
+  try{const r=await tpCall('my_day',{date:td});S.prep={d:td,l:(r.schedule||[]).map(x=>({n:x.student,time:x.time||'',last:x.last_lesson?.covered||'',lastD:x.last_lesson?.date||'',hw:x.last_lesson?.homework||x.homework_set||''}))}}catch(e){S.prep=null}
+  try{renderToday()}catch(e){}}
+function prepCard(){const p=S.prep;if(!p||p.d!==today()||!p.l.length||nowHM()>(teachOf()?.e||'21:00'))return'';
+  return `<button class="lnk" data-act="prepOpen"><span class="grow">Today’s lessons: ${p.l.length} student${p.l.length>1?'s':''}<small>What each did last time, so you can prep</small></span></button>`}
+function prepSheet(){const p=S.prep;if(!p)return;const f=s=>esc(String(s).split(' ')[0]);
+  sheet(`<h3 style="font:700 20px var(--hd,var(--disp));margin:0">Lesson prep · today</h3><p class="why" style="margin:4px 0 10px">From the teacher portal: each student’s last lesson.</p>
+    ${p.l.map(x=>`<div class="card" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><b>${esc(x.n)}</b><small class="m">${esc(String(x.time).split('-').map(v=>t12(v.trim())).join(' – '))}</small></div>
+      <div class="m" style="margin-top:4px">${x.last?`Last time${x.lastD?' ('+esc(dayName(x.lastD))+')':''}: ${esc(x.last)}`:'No note from last time.'}</div>${x.hw?`<div class="m" style="margin-top:2px"><b>Homework set:</b> ${esc(x.hw)}</div>`:''}</div>`).join('')}
+    <div class="row"><button class="sm ghost" data-act="close">Close</button></div>`)}
+{const _ac88=attCheck;attCheck=async function(){await _ac88();try{await prepLoad()}catch(e){}}}
+/* to-buy strip */
+function buyCard(){const l=[...S.tasks.values()].filter(isBuyT).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9'))).slice(0,6);if(!l.length)return'';
+  return `<div class="card buyc"><div class="row" style="justify-content:space-between;margin-bottom:4px"><b>To buy or order</b><small class="m">${l.length} open</small></div>${l.map(t=>`<div class="buyr"><button class="ck" data-act="done" data-id="${t.id}" aria-label="Done: ${esc(T(t))}">${CHECK}</button><span>${esc(T(t))}${t.due?` <small class="m">by ${esc(dayName(t.due))}</small>`:''}</span></div>`).join('')}</div>`}
+/* message tasks: confirm sent before ticking */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=done]');if(!b||b.dataset.sent)return;const t=S.tasks.get(b.dataset.id);if(!isMsgT(t))return;
+  e.stopImmediatePropagation();e.preventDefault();
+  sheet(`<h3 style="margin:0;font:700 19px var(--hd,var(--disp))">Was it sent?</h3><p class="m" style="margin:6px 0 12px">${esc(T(t))}</p><div class="row" style="gap:8px"><button class="sm pri" data-act="msgSent" data-id="${t.id}">Yes, it’s sent</button><button class="sm ghost" data-act="close">Not yet</button></div>`)},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act=msgSent],[data-act=prepOpen]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
+  if(b.dataset.act==='prepOpen'){prepSheet();return}
+  $('sheet').hidden=true;const x=document.createElement('button');x.dataset.act='done';x.dataset.id=b.dataset.id;x.dataset.sent='1';x.style.display='none';document.body.appendChild(x);x.click();x.remove()},true);
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}

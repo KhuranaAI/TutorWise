@@ -262,6 +262,14 @@ async function tick(env) {
     const open = [...tasks.values()].filter(x => OPEN(x) && x.day === td).length;
     if (await push(env, 'Tell Jarvis what you did', `Quick check-in, sir: what got done${open ? `, and what's still open (${open} on today's list)` : ''}? Tap and talk.`, { tag: 'speech_balloon' })) { c.sent = { ...(c.sent || {}), [key]: now }; sent++; }
   }
+  // morning "don't let these slip": open purchases and slipping tasks, once a work day at 10:15
+  const mk = td + ' slip'; if (!snoozed && !quiet && !offDay && workday && t >= (c.slipAt || '10:15') && !(c.sent || {})[mk]) {
+    const all_ = [...tasks.values()].filter(OPEN), buy = all_.filter(x => /\b(buy|order|purchase|pick up|restock|refill)\b/i.test(x.t || ''));
+    const slip = all_.filter(x => !buy.includes(x) && ((+x.defer || 0) >= 2 || x.carried || (x.due && x.due < addD(td, -2)))).sort((p, q) => (+q.defer || 0) - (+p.defer || 0)).slice(0, 3);
+    if (buy.length || slip.length) { const lines = [...(buy.length ? ['To buy: ' + buy.slice(0, 4).map(x => x.t).join('; ')] : []), ...(slip.length ? ['Slipping: ' + slip.map(x => x.t).join('; ')] : [])];
+      if (await push(env, "Don't let these slip", lines.join('\n').slice(0, 900), { tag: 'pushpin' })) { c.sent = { ...(c.sent || {}), [mk]: now }; sent++; } }
+    else c.sent = { ...(c.sent || {}), [mk]: now };
+  }
   if (c.sent) { const keep = {}; for (const [k, v] of Object.entries(c.sent)) if (k.slice(0, 10) >= addD(td, -2)) keep[k] = v; c.sent = keep; }
   await saveCfg(db, c); return sent;
 }

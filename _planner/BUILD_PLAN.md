@@ -749,3 +749,11 @@ Connector 0.4 (runs 24/7 on Cloudflare; same code runs on the home server later)
 - Check-ins: phone notification "Tell Jarvis what you did" at set times (default 1:05 pm and 6:35 pm on work days;
   `jarvis_checkins` changes them); never during quiet time, written-off days or a snooze.
 - Server instructions now tell voice Claude to turn every statement into the right tool call, never only a note.
+### v88 (BUILD 86) + connector 0.5 — app-requests rebuild (Dec 8)
+- Today: "Today's lessons" prep card (teacher portal my_day, from 10 am on teaching days: each student's last lesson
+  and homework); "To buy or order" strip (open purchase tasks, tick to finish).
+- Ticking a message task (msg, or title starting message/text/reply/email/whatsapp/send/call) asks "Was it sent?" first.
+- Centre removed from the More menu (his request; view code kept).
+- Connector: 10:15 am "Don't let these slip" push on work days (open purchases + up to 3 slipping tasks).
+- Data: vlog task marked `private:true`. Still to build: the planner keeps private tasks out of Anissa events and
+  hides them from shared views.
