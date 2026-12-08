@@ -415,3 +415,8 @@ details.start-more:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .sd-head { margin: 12px 0 0; font-weight: 700; color: var(--muted); }
 .sd-key { margin-top: 10px; }
 @media (max-width: 700px) { .sd-row, .sd-scale { grid-template-columns: 1fr; gap: 4px; } .sd-scale { display: none; } }
+
+/* Marking a skill module */
+.mod-mark { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--pen, #c0392b); border-radius: 10px; }
+.mod-mark-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.mod-mark ul.plain li { margin: 4px 0; }

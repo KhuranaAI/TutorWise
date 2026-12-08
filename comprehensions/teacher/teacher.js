@@ -8,7 +8,7 @@ import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut, onAuthStateChanged,
   initializeAuth, inMemoryPersistence, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, onSnapshot, serverTimestamp,
+  getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
 import { gradeSubmission, applyWrittenScore, RESULT_SCHEMA } from "./grade.js?v=1";
@@ -92,6 +92,8 @@ const S = {
   profileSig: "",         // the open student's readings and switches, as last drawn
   progress: new Map(),   // progress doc id -> live progress
   work: new Map(),        // moduleWork doc id -> a student's work in a skill module
+  modMarks: [],           // moduleMarks: the tutor's marks on module work, newest first
+  modMark: null,          // the module Mark panel while it is open: {id: moduleWork id, note}
   liveOpen: null,         // progress doc id expanded on the Live now tab
   tab: "live",
   filter: "tomark",
@@ -166,7 +168,8 @@ if (window.TW_DEMO) {
     answered: 3, total: S.catalog.byId.get(g5[12]).q.length, done: false, updated_at: { toMillis: () => Date.now() - 26 * 3600 * 1000 },
     answers: Object.fromEntries(S.catalog.byId.get(g5[12]).q.slice(0, 4).map((q, j) => [q[0], j === 3 ? "" : q[2] === "mc" ? "c" : "A made-up unfinished answer."])) }]]);
   S.keys.get("AAAA").skillModules = ["mainidea"];
-  S.work = new Map([["demo__mainidea", { student_id: "s1", student_name: "Demo Student", module: "mainidea", progress: 33, label: "3 of 9 story rounds finished", updated_at: { toMillis: () => Date.now() - 3 * 3600 * 1000 } }]]);
+  S.work = new Map([["demo__mainidea", { student_id: "s1", student_name: "Demo Student", module: "mainidea", progress: 33, label: "3 of 9 story rounds finished", uid: "demo", updated_at: { toMillis: () => Date.now() - 3 * 3600 * 1000 } }]]);
+  S.modMarks = [{ uid: "demo", student_id: "s1", module: "mainidea", status: "feedback", note: "Good start on the story rounds. Use the topic sentence in round 3.", progress: 20, at: new Date(Date.now() - 2 * 86400000).toISOString() }];
   S.loaded = { keys: true, subs: true, grades: true, modules: false };
   S.tab = "students";
   loadModules();
@@ -210,6 +213,9 @@ function startData() {
   unsubs.push(onSnapshot(collection(db, "moduleWork"), (snap) => {
     S.work = new Map(snap.docs.map((d) => [d.id, d.data()])); render("work");
   }, (e) => console.warn("module work", e.code || e)));
+  unsubs.push(onSnapshot(collection(db, "moduleMarks"), (snap) => {
+    S.modMarks = snap.docs.map((d) => d.data()).sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))); render("work");
+  }, (e) => console.warn("module marks", e.code || e)));
   unsubs.push(onSnapshot(collection(db, "grades"), (snap) => {
     S.grades = new Map(snap.docs.map((d) => [d.id, d.data()])); S.loaded.grades = true; render("grades");
   }, denied));
@@ -1333,9 +1339,60 @@ function modulesCard(id, k, msg) {
         w ? h("span", { class: "mod-prog" },
               h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "lv-strong", style: `width:${Number(w.progress) || 0}%` })),
               h("span", { class: "small" }, `${Number(w.progress) || 0}% done${w.label ? ` · ${w.label}` : ""}${when ? ` · last worked ${when}` : ""}`),
-              h("a", { class: "btn-mini", href: `modules/?m=${m.id}&view=${encodeURIComponent(found[0])}${window.TW_DEMO ? "&demo=1" : ""}`, target: "_blank", rel: "noopener" }, "See their work"))
-          : h("span", { class: "muted small" }, mine.has(m.id) ? "Not started" : "Not given"));
+              h("a", { class: "btn-mini", href: `modules/?m=${m.id}&view=${encodeURIComponent(found[0])}${window.TW_DEMO ? "&demo=1" : ""}`, target: "_blank", rel: "noopener" }, "See their work"),
+              w.uid ? h("button", { type: "button", class: "btn-mini", onclick: () => { S.modMark = S.modMark?.id === found[0] ? null : { id: found[0], note: "" }; render(); } }, "Mark their work") : null,
+              modMarkLine(w, m.id))
+          : h("span", { class: "muted small" }, mine.has(m.id) ? "Not started" : "Not given"),
+        w && S.modMark?.id === found[0] ? modMarkPanel(id, found[0], w, m) : null);
     })));
+}
+
+// ---- marking a skill module
+// Each mark is its own moduleMarks record, so earlier feedback stays. The
+// student sees the newest one on their My modules page.
+const marksFor = (w, moduleId) => S.modMarks.filter((x) => x.uid === w.uid && x.module === moduleId);
+const workMs = (w) => (w.updated_at?.toMillis ? w.updated_at.toMillis() : 0);
+function modMarkLine(w, moduleId) {
+  const last = marksFor(w, moduleId)[0];
+  if (!last) return h("span", { class: "pill pill-wait" }, "Not marked yet");
+  const newer = workMs(w) > Date.parse(last.at) + 60000; // worked on since the last mark
+  return h("span", { class: "small" },
+    h("span", { class: `pill ${last.status === "corrections" ? "pill-wait" : ""}` }, last.status === "corrections" ? "Corrections asked" : "Feedback sent"),
+    ` ${fmtDate(last.at)}`,
+    newer ? [" ", h("span", { class: "pill pill-wait" }, "New work since")] : null);
+}
+function modMarkPanel(keyId, id, w, m) {
+  const st = S.modMark;
+  const note = h("textarea", { class: "mk-next", rows: "3", maxlength: "1000", value: st.note || "",
+    placeholder: "What they did well, and what to work on next.", "aria-label": `Feedback on ${m.title}`,
+    oninput: (e) => { st.note = e.target.value; } });
+  const msg = h("p", { class: "small muted", role: "status" });
+  const earlier = marksFor(w, m.id);
+  async function save(status, btn) {
+    const text = note.value.trim();
+    if (!text) { msg.textContent = status === "corrections" ? "Write what they need to correct." : "Write a short note first."; return note.focus(); }
+    btn.disabled = true; msg.textContent = "Sending…";
+    const rec = { uid: w.uid, student_id: w.student_id, student_name: w.student_name || "", module: m.id, status, note: text,
+      progress: Number(w.progress) || 0, at: new Date().toISOString() };
+    try {
+      if (window.TW_DEMO) S.modMarks = [rec, ...S.modMarks]; // preview: nothing is saved
+      else await addDoc(collection(db, "moduleMarks"), { ...rec, marked_by: S.user.email });
+      S.modMark = null;
+      profileNote(keyId, status === "corrections" ? `Sent: ${m.title} needs corrections.` : `Feedback on ${m.title} sent.`);
+      render();
+    } catch (e) { console.error(e); msg.textContent = saveFailText(e); btn.disabled = false; }
+  }
+  const btn = (status, label, cls) => h("button", { type: "button", class: cls, onclick: (e) => save(status, e.currentTarget) }, label);
+  return h("div", { class: "mod-mark" },
+    h("p", { class: "small" }, h("strong", {}, `Mark ${m.title}`), ` · ${Number(w.progress) || 0}% done${w.label ? ` · ${w.label}` : ""}`),
+    note,
+    h("div", { class: "mod-mark-btns" },
+      h("button", { type: "button", class: "btn-secondary", onclick: () => { S.modMark = null; render(); } }, "Cancel"),
+      btn("corrections", "Marked: needs corrections", "btn-primary"),
+      btn("feedback", "Marked: send feedback", "btn-primary")),
+    msg,
+    earlier.length ? h("details", { class: "small" }, h("summary", {}, `Earlier feedback (${earlier.length})`),
+      h("ul", { class: "plain" }, earlier.map((x) => h("li", {}, h("strong", {}, `${fmtDate(x.at)} · ${x.status === "corrections" ? "Corrections" : "Feedback"}: `), x.note)))) : null);
 }
 
 // A message about a save on a student's page. It is kept in S as well as on

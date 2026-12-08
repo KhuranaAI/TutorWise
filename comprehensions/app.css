@@ -157,3 +157,9 @@ body.signed-out .topbar .brand img { filter: brightness(0) invert(1); }
 .new-marks:hover, .new-marks:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--pen, #c62828) 20%, transparent); }
 .new-marks-pen { flex: none; font: 700 2.2rem/1 "Caveat", "Segoe Print", cursive; color: var(--pen, #c62828); padding: 6px 14px 8px; border: 2px solid var(--pen, #c62828); border-radius: 50% 46% 52% 48% / 58% 52% 48% 42%; transform: rotate(-4deg); }
 .new-marks .next-text { display: grid; gap: 4px; }
+
+/* The tutor's note on a skill module */
+.module-fb { display: grid; gap: 2px; margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--pen, #c0392b); border-radius: 6px; }
+.module-fb-head { font-size: .85rem; font-weight: 700; color: var(--navy); }
+.module-fb.fix .module-fb-head { color: var(--pen, #c0392b); }
+.module-fb-note { font-family: "Caveat", cursive; font-size: 1.25rem; line-height: 1.2; color: var(--pen, #c0392b); }

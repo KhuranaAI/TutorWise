@@ -122,7 +122,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=11");
+  await import("./teacher/teacher.js?v=12");
 }
 
 async function openStudent() {
@@ -158,8 +158,10 @@ async function refreshMarks() {
     subs: list(query(collection(db, "submissions"), mine), "hand-ins"),
     cloud: list(query(collection(db, "progress"), own), "unfinished work"),
   };
+  const modMarks = list(query(collection(db, "moduleMarks"), own), "module marks");
   const [work, grades, subs, cloud] = await Promise.all([fetched.work, fetched.grades, fetched.subs, fetched.cloud]);
   Object.assign(student, shapeMarks({ work, grades, subs, cloud, handedHere: handedLocal() }));
+  student.modMarks = sortModMarks(await modMarks);
 }
 
 async function leave() {
@@ -272,6 +274,18 @@ function renderReadings() {
           h("span", { class: "muted" }, "Read what you did well and what to work on next."),
           h("span", { class: "btn-primary as-btn" }, "Read my feedback")));
     })(),
+    (() => {
+      const fresh = unreadModMarks();
+      if (!fresh.length) return null;
+      const x = fresh[0], m = SKILL_MODULES.find((y) => y.id === x.module);
+      return h("button", { type: "button", class: "new-marks", onclick: () => { V.tab = "modules"; render(); } },
+        h("span", { class: "new-marks-pen", "aria-hidden": "true" }, x.status === "corrections" ? "Fix" : "✓"),
+        h("span", { class: "next-text" },
+          h("span", { class: "eyebrow" }, x.status === "corrections" ? "Your tutor marked a module: corrections to make" : "Your tutor marked your module"),
+          h("span", { class: "next-title" }, m ? m.title : "Your module"),
+          h("span", { class: "muted" }, "Read your tutor's note on your My modules page."),
+          h("span", { class: "btn-primary as-btn" }, "Read my feedback")));
+    })(),
     next && V.filter === "todo" ? h("button", { type: "button", class: "next-up", onclick: () => openModule(next) },
       cover(next, "next-img"),
       h("span", { class: "next-text" },
@@ -351,6 +365,21 @@ function unreadMarks() {
   if (local.get(seenKey()) == null && !DEMO) { local.set(seenKey(), done.map((g) => g.submission_id).slice(-300).join(",")); return []; }
   const s = seenMarks();
   return done.filter((g) => !s.has(g.submission_id)).sort((a, b) => String(b.graded_at || "").localeCompare(String(a.graded_at || "")));
+}
+
+// The tutor's marks on skill modules, newest first; unread ones show on the home page.
+const sortModMarks = (list) => [...(list || [])].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+const modMarkId = (x) => `${x.module}@${x.at}`;
+const seenModKey = () => `tw-seen-modmarks-${auth.currentUser?.uid || "demo"}`;
+const seenModMarks = () => new Set(String(local.get(seenModKey()) || "").split(",").filter(Boolean));
+function unreadModMarks() {
+  const s = seenModMarks(), mine = new Set(student.skillModules || []);
+  return (student.modMarks || []).filter((x) => mine.has(x.module) && !s.has(modMarkId(x)));
+}
+function modMarksSeen() {
+  const s = seenModMarks();
+  for (const x of student.modMarks || []) s.add(modMarkId(x));
+  local.set(seenModKey(), [...s].slice(-300).join(","));
 }
 
 async function renderReview(subId) {
@@ -449,16 +478,22 @@ function renderModules() {
       ? h("ul", { class: "module-list" }, mine.map((m) => {
           const w = student.work && student.work.get(m.id);
           const pct = w ? Number(w.progress) || 0 : 0;
+          const fb = (student.modMarks || []).find((x) => x.module === m.id); // the tutor's newest mark
+          const fix = fb && fb.status === "corrections";
           return h("li", {}, h("a", { class: "module-card", href: `modules/?m=${m.id}${DEMO ? "&demo=1" : ""}` },
             h("span", { class: "module-main" },
               h("span", { class: "eyebrow" }, m.level),
               h("span", { class: "rcard-title" }, m.title),
               h("span", { class: "rcard-meta" }, m.blurb),
               h("span", { class: "bar", "aria-hidden": "true" }, h("span", { class: "lv-strong", style: `width:${pct}%` })),
-              h("span", { class: "rcard-meta" }, w ? `${pct}% done${w.label ? ` · ${w.label}` : ""}` : "Not started")),
-            h("span", { class: "btn-primary as-btn" }, w ? "Keep going" : "Start")));
+              h("span", { class: "rcard-meta" }, w ? `${pct}% done${w.label ? ` · ${w.label}` : ""}` : "Not started"),
+              fb ? h("span", { class: `module-fb${fix ? " fix" : ""}` },
+                h("span", { class: "module-fb-head" }, fix ? `Corrections to make · ${fmtDay(fb.at)}` : `Your tutor's feedback · ${fmtDay(fb.at)}`),
+                h("span", { class: "module-fb-note" }, fb.note)) : null),
+            h("span", { class: "btn-primary as-btn" }, fix ? "Make corrections" : w ? "Keep going" : "Start")));
         }))
       : h("p", { class: "empty" }, "No modules yet. When your tutor gives you one, it shows here.")));
+  modMarksSeen(); // the notes are on this page now
   window.scrollTo(0, 0);
 }
 
@@ -629,7 +664,7 @@ if (DEMO === "student") {
   const again = catalog.byId.get(ids[9]); // sent back by the tutor, with the first try's answers
   const away = catalog.byId.get(ids[8]);  // work "in the cloud" this browser has never seen
   Object.assign(student, shapeMarks({
-    work: [{ module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }],
+    work: [{ module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }, { module: "essay", progress: 40, label: "" }],
     grades: [...marked,
       { submission_id: "demo-back", module_id: again.id, student_id: "demo", status: "returned", released: true, questions: [], graded_at: "2026-11-30T16:00:00.000Z",
         returned: { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z" } }],
@@ -643,6 +678,9 @@ if (DEMO === "student") {
       answers: Object.fromEntries(away.q.slice(0, 3).map((q) => [q[0], q[2] === "mc" ? "c" : "An answer written on another computer."])) }],
     handedHere: handedLocal(),
   }));
+  student.modMarks = sortModMarks([
+    { module: "essay", status: "corrections", note: "Your thesis in unit 5 needs a reason. Add one, then keep going.", at: new Date(Date.now() - 3600000).toISOString() },
+    { module: "mainidea", status: "feedback", note: "Good start on the story rounds. Use the topic sentence in round 3.", at: "2026-12-01T10:00:00.000Z" }]);
   render();
 } else if (DEMO === "teacher") {
   window.TW_DEMO = { demoGrades };
