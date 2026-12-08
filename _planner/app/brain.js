@@ -2414,6 +2414,85 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=done]'
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act=msgSent],[data-act=prepOpen]');if(!b)return;e.stopImmediatePropagation();e.preventDefault();
   if(b.dataset.act==='prepOpen'){prepSheet();return}
   $('sheet').hidden=true;const x=document.createElement('button');x.dataset.act='done';x.dataset.id=b.dataset.id;x.dataset.sent='1';x.style.display='none';document.body.appendChild(x);x.click();x.remove()},true);
+/* ---------- v89: Projects portal (new look). Each project: where it stands, what's left, and the trail of what was done ---------- */
+S.plog=[];S.plSubbed=false;
+function plSub(){if(S.plSubbed||!db)return;S.plSubbed=true;db.collection('projlog').onSnapshot(q=>{S.plog=q.docs.map(d=>({id:d.id,...d.data()}));if(isNL()&&S.view==='all')renderList()},e=>console.warn(e))}
+const PLSRC={task:'Finished a task',git:'Code changes',chat:'Building chat',voice:'Told Jarvis',hand:'Added by hand',time:'Time logged'};
+function plOf(p){return S.plog.filter(e=>e.proj===p.id&&!e.hidden&&isDate(e.date||'')).sort((a,b)=>b.date.localeCompare(a.date)||String(b.at||'').localeCompare(String(a.at||'')))}
+function plText(e){const s=String(e.text||'').replace(/^(Done|Built):\s+/,'');return s.charAt(0).toUpperCase()+s.slice(1)}
+function plMin(e){if(+e.min)return +e.min;if(e.src==='task'){const t=S.tasks.get(e.ref);return t?estOf(t):0}return 0}
+function pjHue(p){const c={},m={centre:'centre',students:'centre',staff:'centre',fees:'centre',growth:'growth',marketing:'growth',health:'health'};
+  for(const t of projTasks(p)){const k=m[t.a]||'people';c[k]=(c[k]||0)+1}
+  if(/jarvis|app|portal|site|marketing|comprehension|bolo|literacy/i.test(p.name)&&!c.centre)return '--growth';
+  const k=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return '--'+(k?k[0]:'people')}
+function pjLast(p){const l=plOf(p),d=[l[0]?.date,...projTasks(p).filter(t=>t.s==='done').map(t=>dayOf(t.doneAt||''))].filter(x=>isDate(x||'')).sort().pop();return d||p.last||p.since||''}
+function agoWord(d){if(!isDate(d||''))return 'not yet';const n=-dayDiff(d);return n<=0?'today':n===1?'yesterday':n<7?n+' days ago':n<14?'last week':n<60?Math.round(n/7)+' weeks ago':Math.round(n/30)+' months ago'}
+function pjStrip(p,days){days=days||30;const l=plOf(p),c=new Map();for(const e of l)c.set(e.date,(c.get(e.date)||0)+1);
+  for(const t of projTasks(p))if(t.s==='done'&&t.doneAt){const d=dayOf(t.doneAt);if(!l.some(e=>e.ref===t.id))c.set(d,(c.get(d)||0)+1)}
+  let h='',n=0;for(let i=days-1;i>=0;i--){const d=addD(today(),-i),v=c.get(d)||0;if(v)n++;h+=`<i class="${v?'on':''}${isWE(d)?' we':''}" style="--h:${v?Math.min(100,30+v*18):12}%"></i>`}
+  return `<span class="pjstrip" role="img" aria-label="Worked on ${n} of the last ${days} days">${h}</span>`}
+function pjRow(p){const op=projTasks(p).filter(t=>t.s==='ready').length,last=pjLast(p),st=p.status||'active';
+  return `<button class="pjr${st!=='active'?' off':''}" data-act="pgOpen" data-id="${p.id}" style="--pc:var(${pjHue(p)})">
+    <span class="pjr-n"><b>${esc(p.name)}</b><small>${p.next?esc(short(p.next)):op?op+' open':'Nothing open'}</small></span>
+    ${pjStrip(p)}<span class="pjr-l">${esc(agoWord(last))}${st!=='active'?`<small>${esc(st==='done'?'finished':st)}</small>`:''}</span></button>`}
+function nlProjList(){const P=S.projects.filter(p=>!p.agent),k=p=>pjLast(p),act=P.filter(p=>(p.status||'active')==='active').sort((a,b)=>k(b).localeCompare(k(a))),rest=P.filter(p=>(p.status||'active')!=='active').sort((a,b)=>k(b).localeCompare(k(a)));
+  return `<div class="pjhead"><h2>Projects</h2><span class="m">Each line is the last 30 days. A mark is a day you moved it forward.</span></div>
+    <div class="pjl">${act.map(pjRow).join('')}</div>
+    <button class="sm" data-act="projects" data-k="edit" style="margin-top:10px">New project</button>
+    ${rest.length?`<h2 style="margin-top:22px">Paused and finished</h2><div class="pjl">${rest.map(pjRow).join('')}</div>`:''}
+    ${qCard(S.qAll?99:3)}<h2 id="looseH">${($('taskQ')?.value||'').trim()?'Search results':'Not in a project'}</h2>`}
+function pjTotals(p){const l=plOf(p),done=projTasks(p).filter(t=>t.s==='done'),ids=new Set(done.map(t=>t.id));
+  let m=done.reduce((s,t)=>s+estOf(t),0)+l.filter(e=>!(e.src==='task'&&ids.has(e.ref))).reduce((s,e)=>s+plMin(e),0);
+  const nd=done.length+l.filter(e=>e.src==='task'&&!ids.has(e.ref)).length,st=[p.since,...l.map(e=>e.date)].filter(x=>isDate(x||'')).sort()[0];
+  return {h:m/60,nd,st}}
+function plWeeks(p){const g=new Map();for(const e of plOf(p)){const w=monOf(e.date);if(!g.has(w))g.set(w,[]);g.get(w).push(e)}
+  const seen=new Set(plOf(p).map(e=>e.ref));for(const t of projTasks(p))if(t.s==='done'&&t.doneAt&&!seen.has(t.id)){const d=dayOf(t.doneAt);if(!isDate(d))continue;const w=monOf(d);if(!g.has(w))g.set(w,[]);g.get(w).push({id:'',date:d,text:T(t),src:'task',ref:t.id,live:true})}
+  return [...g.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([w,l])=>[w,l.sort((a,b)=>b.date.localeCompare(a.date))])}
+function plTrail(p){const W=plWeeks(p);if(!W.length)return `<div class="pltr empty"><p>Nothing on the trail yet. Finished tasks, code changes and building chats will show up here each night, or add one now.</p></div>`;
+  const mx=Math.max(3,...W.map(([,l])=>l.length));
+  return `<ol class="pltr">${W.map(([w,l])=>{const m=l.reduce((s,e)=>s+plMin(e),0);
+    return `<li class="plw"><div class="plwh"><b>${w===monOf(today())?'This week':'Week of '+esc(dayName(w).replace(/^\w+,?\s*/,''))}</b><span class="plbar" style="--w:${Math.round(l.length/mx*100)}%" aria-hidden="true"></span><small>${l.length} ${l.length===1?'entry':'entries'}${m?', about '+durS(m):''}</small></div>
+      <ol>${l.map(e=>`<li class="ple s-${esc(e.src||'hand')}"><time datetime="${e.date}">${(x=>`<b>${esc(x[1]||x[0])}</b><small>${esc(x[1]?x[0]:'')}</small>`)(dayName(e.date).split(/,\s*/))}</time><button class="plt" ${e.id?`data-act="plEdit" data-id="${e.id}"`:`data-act="wkItem" data-id="${esc(e.ref)}"`}><span>${esc(plText(e))}</span><small>${esc(PLSRC[e.src]||'Added by hand')}</small></button></li>`).join('')}</ol></li>`}).join('')}</ol>`}
+function plSources(p){const s=p.src;if(!s||(!(s.git||[]).length&&!(s.chats||[]).length))return `<p class="m">No sources linked yet.</p><button class="sm ghost" data-act="plSrc" data-id="${p.id}" style="padding-left:0">Link a code folder or chat</button>`;
+  const L=[(s.git||[]).length?'Code: '+s.git.map(esc).join(', '):'',(s.chats||[]).length?'Chats: '+s.chats.map(esc).join(', '):''].filter(Boolean).join('<br>');
+  return `<p class="m" style="margin:0 0 6px">${s.ok?'The nightly run reads these.':'Jarvis thinks these belong to this project. Check once and the nightly run will use them.'}</p><p class="plsrc">${L}</p>
+    <div class="row" style="gap:8px">${s.ok?'':`<button class="sm pri" data-act="plSrcOk" data-id="${p.id}">That’s right</button>`}<button class="sm ghost" data-act="plSrc" data-id="${p.id}">Change</button></div>`}
+function nlProjPage(p){const t=pjTotals(p),l=projTasks(p),open=l.filter(x=>x.s==='ready'),hold=l.filter(x=>x.s==='waiting'),ideas=l.filter(x=>x.s==='idea'),last=pjLast(p),st=p.status||'active';
+  const row=x=>`<li><button class="plo" data-act="wkItem" data-id="${x.id}"><span>${esc(T(x))}</span>${x.s==='waiting'&&x.wait?`<small>Waiting on ${esc(x.wait)}</small>`:x.day?`<small>${esc(dayWord(x.day))}</small>`:''}</button></li>`;
+  return `<div class="pjpg" style="--pc:var(${pjHue(p)})">
+  <button class="sm ghost" data-act="pjBack" style="padding-left:0">← All projects</button>
+  <div class="pjh"><div class="pjname" role="heading" aria-level="2">${esc(p.name)}</div><p>${st==='active'?'Active':st==='done'?'Finished':'Paused'}, last worked on ${esc(agoWord(last))}${p.url?` <a href="${esc(p.url)}" target="_blank" rel="noopener">Open the app</a>`:''}</p>
+    ${p.next?`<p class="pjnext">Next: ${esc(p.next)}</p>`:''}${p.n?`<p class="m" style="white-space:pre-wrap">${esc(p.n)}</p>`:''}
+    <dl class="pjt"><div><dt>Hours</dt><dd>${t.h>=1?Math.round(t.h):t.h?'<1':'0'}</dd></div><div><dt>Tasks done</dt><dd>${t.nd}</dd></div><div><dt>Started</dt><dd>${t.st?esc(dayName(t.st).replace(/^\w+,?\s*/,'')):'—'}</dd></div></dl></div>
+  <div class="pjcols"><section class="pjmain"><div class="pjsec"><h3>What was done</h3><button class="sm ghost" data-act="plAdd" data-id="${p.id}">Add to the trail</button></div>${plTrail(p)}</section>
+  <aside class="pjside"><h3>What’s left${open.length?' · '+open.length:''}</h3><ul class="plol">${open.map(row).join('')||'<li class="m">Nothing open.</li>'}</ul>
+    <div class="qadd"><input id="pjAdd" data-id="${p.id}" placeholder="Add to ${esc(p.name)}…" enterkeyhint="done" autocomplete="off" aria-label="Add a task to ${esc(p.name)}"><button class="sm pri" data-act="pjAddGo" data-id="${p.id}">Add</button></div>
+    ${hold.length?`<h3>On hold · ${hold.length}</h3><ul class="plol">${hold.map(row).join('')}</ul>`:''}
+    ${ideas.length?`<h3>Ideas · ${ideas.length}</h3><ul class="plol">${ideas.map(row).join('')}</ul>`:''}
+    <h3>Where the trail comes from</h3>${plSources(p)}
+    <h3>This project</h3><div class="row" style="gap:6px">${['active','paused','done'].filter(x=>x!==st).map(x=>`<button class="sm ghost" data-act="pgStatus" data-id="${p.id}" data-s="${x}">${x==='active'?'Make active':x==='paused'?'Pause':'Mark finished'}</button>`).join('')}<button class="sm ghost" data-act="pgPdf" data-id="${p.id}">Save as PDF</button><button class="sm ghost" data-act="pgSide" data-id="${p.id}">${p.side?'Plan its tasks into my days':'Keep it off my day'}</button></div>
+  </aside></div></div>`}
+function plSheet(pid,eid){const e=eid?S.plog.find(x=>x.id===eid):null,p=S.projects.find(x=>x.id===(e?e.proj:pid));if(!p)return;
+  sheet(`<h3 style="font:600 20px var(--hd,var(--disp));margin:0">${e?'Fix this entry':'Add to the trail'}</h3><p class="why" style="margin:4px 0 10px">${esc(p.name)}${e&&e.auto?'. Jarvis wrote this one; your wording will stick.':''}</p>
+    <label for="plT">What was done</label><textarea id="plT" rows="3">${e?esc(plText(e)):''}</textarea>
+    <label for="plD">When</label><input id="plD" type="date" value="${e?e.date:today()}">
+    <label for="plM">Time spent, in minutes (optional)</label><input id="plM" type="number" min="0" step="5" value="${e&&+e.min?+e.min:''}">
+    <div class="row" style="margin-top:12px;gap:8px"><button class="sm pri" data-act="plSave" data-id="${e?e.id:''}" data-p="${p.id}">Save</button>${e?`<button class="sm ghost" data-act="plHide" data-id="${e.id}">Take it off the trail</button>`:''}<button class="sm ghost" data-act="close">Cancel</button></div>`)}
+function plSrcSheet(id){const p=S.projects.find(x=>x.id===id);if(!p)return;const s=p.src||{};
+  sheet(`<h3 style="font:600 20px var(--hd,var(--disp));margin:0">Where ${esc(p.name)}’s trail comes from</h3><p class="why" style="margin:4px 0 10px">One per line. The nightly run reads these for new work.</p>
+    <label for="psG">Code folders</label><textarea id="psG" rows="2">${esc((s.git||[]).join('\n'))}</textarea>
+    <label for="psC">Building chats</label><textarea id="psC" rows="4">${esc((s.chats||[]).join('\n'))}</textarea>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="sm pri" data-act="plSrcSave" data-id="${p.id}">Save</button><button class="sm ghost" data-act="close">Cancel</button></div>`)}
+{const _rl89=renderList;renderList=function(){_rl89();try{if(!isNL())return;plSub();const box=$('projBox');if(!box)return;const sel=S.projects.find(p=>p.id===S.projSel);box.innerHTML=sel?nlProjPage(sel):nlProjList()}catch(e){console.warn(e)}}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  const H={plAdd:()=>plSheet(id),plEdit:()=>plSheet('',id),plSrc:()=>plSrcSheet(id),
+    plSave:async()=>{const x=$('plT').value.trim(),d=$('plD').value,m=+$('plM').value||0;if(!x||!isDate(d)){toast('Write what was done and pick a day.',1800);return}
+      const old=id?S.plog.find(y=>y.id===id):null,doc={...(old||{}),proj:b.dataset.p,date:d,text:x,min:m||null,src:old?old.src:'hand',ref:old?old.ref:null,at:stamp(),auto:false,edited:!!old};delete doc.id;
+      await db.collection('projlog').doc(id||('pl_m'+Date.now().toString(36))).set(doc);$('sheet').hidden=true;toast(old?'Fixed.':'Added to the trail.',1400)},
+    plHide:async()=>{await db.doc('projlog/'+id).update({hidden:true,at:stamp()});$('sheet').hidden=true;toast('Taken off the trail.',1400)},
+    plSrcOk:async()=>{const p=S.projects.find(x=>x.id===id);if(!p)return;await db.doc('projects/'+id).update({src:{...(p.src||{}),ok:true,by:'him',at:today()},up:stamp()});toast('Saved. The nightly run will use these.',1800)},
+    plSrcSave:async()=>{const sp=v=>v.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,30);await db.doc('projects/'+id).update({src:{git:sp($('psG').value),chats:sp($('psC').value),ok:true,by:'him',at:today()},up:stamp()});$('sheet').hidden=true;toast('Saved.',1200)}};
+  if(H[a]){e.stopImmediatePropagation();e.preventDefault();try{await H[a]()}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}}},true);
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
   scoreSync=gate(scoreSync,20000);trackPlan=gate(trackPlan,20000)}

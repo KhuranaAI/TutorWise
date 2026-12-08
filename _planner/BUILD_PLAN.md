@@ -757,3 +757,11 @@ Connector 0.4 (runs 24/7 on Cloudflare; same code runs on the home server later)
 - Connector: 10:15 am "Don't let these slip" push on work days (open purchases + up to 3 slipping tasks).
 - Data: vlog task marked `private:true`. Still to build: the planner keeps private tasks out of Anissa events and
   hides them from shared views.
+
+## v89: Projects portal (stage 1)
+- New look: Projects list shows each project with a 30-day activity strip and when it was last worked on.
+- Project page: status, next step, totals (hours, tasks done, start), the trail of what was done grouped by week, and a side column with what's left, on hold, ideas and sources.
+- Trail entries live only in the private `projlog` collection (never in this repo). Fields: proj, date, text, src (task, git, chat, voice, hand), ref, min, auto, hidden.
+- He can add or fix an entry by hand; fixed entries keep his wording; "take it off the trail" hides rather than deletes, so the nightly run won't add it back.
+- Sources (code folders and building chats) are proposed by Jarvis on each project (`src`) and confirmed by him once.
+- Next: the nightly trail run, then filing rules, the idea filter and the priority tracker.
