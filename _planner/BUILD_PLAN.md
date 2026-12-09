@@ -765,3 +765,9 @@ Connector 0.4 (runs 24/7 on Cloudflare; same code runs on the home server later)
 - He can add or fix an entry by hand; fixed entries keep his wording; "take it off the trail" hides rather than deletes, so the nightly run won't add it back.
 - Sources (code folders and building chats) are proposed by Jarvis on each project (`src`) and confirmed by him once.
 - Next: the nightly trail run, then filing rules, the idea filter and the priority tracker.
+
+## Roadmap: Health app with a voice food journal (not built yet)
+- Say "I had ..." to Jarvis (voice or typed) and it lands in a private food log: what, when, rough portion.
+- A Health page in the new look: today's meals on a simple day line, the week at a glance, gaps (skipped meals) gently flagged.
+- Later: water, sleep and weight; a phone nudge if no lunch is logged by mid-afternoon (quiet after 8 pm).
+- Records stay in Jarvis only, never in this repo.
