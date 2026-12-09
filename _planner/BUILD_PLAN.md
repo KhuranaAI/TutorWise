@@ -771,3 +771,10 @@ Connector 0.4 (runs 24/7 on Cloudflare; same code runs on the home server later)
 - A Health page in the new look: today's meals on a simple day line, the week at a glance, gaps (skipped meals) gently flagged.
 - Later: water, sleep and weight; a phone nudge if no lunch is logged by mid-afternoon (quiet after 8 pm).
 - Records stay in Jarvis only, never in this repo.
+
+## v90–91: food journal, trail keeper, filing, ideas, priorities (built together)
+- Food journal: a list of regular foods (name, how he has it, kcal, other names). Saying the name logs it; a food Jarvis doesn't know gets a calorie estimate, marked hollow. Life > Food journal shows the day line, meals, the last 7 days, regulars and an optional daily target. Voice tools in connector 0.6: jarvis_food_log, jarvis_food_regular, jarvis_food_today. Typed chat ops: food, food_regular.
+- Trail keeper: finished tasks in a project are added to its trail within minutes. The nightly trail run (agents/priorities) covers code folders and building chats from confirmed sources.
+- Filing: rules (`filing/rules`) file new tasks automatically. Otherwise a "Which project?" card on Projects offers the top 3 guesses, and his answer can become a rule. Voice tool jarvis_file_rule; add_task takes a project.
+- Idea filter: one idea at a time on Life, with Now, Later (a month) or No, and the fun share of the week against a 5–10% budget.
+- Priorities: one "this or that?" a day on Life (not after quiet time). "What matters most right now" can be reordered; top projects get a small boost in day planning (rankOf).

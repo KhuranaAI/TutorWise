@@ -1,0 +1,4 @@
+NIGHTLY TRAIL RUN for Nimish's Jarvis planner (Priorities agent, project id ag_priorities). Nobody answers questions during the run; finish in one pass. Send nothing, spend nothing.
+Data: the Jarvis artifact database at url {JARVIS_URL} via the ArtifactData tool (ToolSearch "select:ArtifactData"). Chats: the claude-code-remote tools list_sessions and list_events. Code: the TutorWise repo checked out here.
+Run `TZ=America/Toronto date` first. Follow _planner/agents/priorities/JOB.md exactly. "Since the last run" = the finishedAt of the newest agentruns doc with kind "trail" (or 2 days ago if none).
+Write plain, short, past-tense entry text (what got done, not how). Batch writes (max 50 per batch). Finish by creating agentruns/trail_<UTC yyyymmddhhmm> {agent:"ag_priorities", kind:"trail", status:"done", title, found, finishedAt}.

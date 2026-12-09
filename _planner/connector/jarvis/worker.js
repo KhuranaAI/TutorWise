@@ -20,6 +20,8 @@ NOTHING HE SAYS MAY BE LOST. Turn what he says into the right tool calls, never 
 - "Remind me ...", "make sure I/my brother ...", "don't let me forget ..." -> jarvis_remind with an exact local time (ask if he gave none; if he says "later" or "soon" pick a sensible time today and say it).
 - "Here's my list for today", "rework today", "plan my day around ..." -> jarvis_plan_today with the items in his order.
 - "Don't bug me for 2 hours", "I'm busy until 5" -> jarvis_snooze. "Change my check-ins to ..." -> jarvis_checkins.
+- "I had / ate / drank ..." -> jarvis_food_log with each food (his regular foods are matched by name; for anything new give your best calorie estimate). "This is how I take my coffee", "my usual breakfast is ..." -> jarvis_food_regular. "What have I eaten today?" -> jarvis_food_today.
+- New tasks: pass project when he names one or it is obvious. If jarvis_add_task answers that it isn't sure which project, ask him once and, if he says things like that always go there, call jarvis_file_rule.
 - Only if nothing fits, jarvis_note.
 Always say back exactly what changed, in one or two short sentences. Start with jarvis_overview when he asks what's on, what's next, or how the day looks.
 Changes reach the Jarvis app the next time it is open (it syncs every minute or two); reminders and check-ins reach his phone by themselves.`;
@@ -28,7 +30,7 @@ const S = (props, req = []) => ({ type: 'object', properties: props, required: r
 const TOOLS = [
   { name: 'jarvis_overview', description: "Today in Jarvis: the date and time, today's plan (picks in order), what's due in the next 3 days, today's calendar, how many questions and agent items wait for him, and his last few messages. Use first for 'what's on', 'what's next', 'how's my day'.", inputSchema: S({ date: { type: 'string', description: 'YYYY-MM-DD; omit for today' } }), annotations: { readOnlyHint: true, title: 'Jarvis: overview' } },
   { name: 'jarvis_search', description: 'Find tasks, projects, notes or calendar events by words in their text.', inputSchema: S({ q: { type: 'string' }, include_done: { type: 'boolean', description: 'Also search finished and parked tasks' } }, ['q']), annotations: { readOnlyHint: true, title: 'Jarvis: search' } },
-  { name: 'jarvis_add_task', description: 'Add a task to his week list. Give a short clear title. Add due only if he gave a date or a "by" day.', inputSchema: S({ title: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, notes: { type: 'string' }, area: { type: 'string', description: 'e.g. centre, home, health, growth, people' }, minutes: { type: 'integer' }, force: { type: 'boolean', description: 'Add even though a similar task exists' }, remind_at: { type: 'string', description: 'Optional local YYYY-MM-DDTHH:MM to also remind him' } }, ['title']), annotations: { title: 'Jarvis: add task' } },
+  { name: 'jarvis_add_task', description: 'Add a task to his week list. Give a short clear title. Add due only if he gave a date or a "by" day.', inputSchema: S({ title: { type: 'string' }, due: { type: 'string', description: 'YYYY-MM-DD' }, notes: { type: 'string' }, area: { type: 'string', description: 'e.g. centre, home, health, growth, people' }, project: { type: 'string', description: 'Project name, if he named one or it is obvious' }, minutes: { type: 'integer' }, force: { type: 'boolean', description: 'Add even though a similar task exists' }, remind_at: { type: 'string', description: 'Optional local YYYY-MM-DDTHH:MM to also remind him' } }, ['title']), annotations: { title: 'Jarvis: add task' } },
   { name: 'jarvis_update_task', description: "Change a task: title, due date, notes, length, or status (ready, waiting, parked). Find it by id or words from its title.", inputSchema: S({ id: { type: 'string' }, match: { type: 'string', description: 'words from the title' }, title: { type: 'string' }, due: { type: 'string' }, notes: { type: 'string' }, minutes: { type: 'integer' }, status: { type: 'string', enum: ['ready', 'waiting', 'parked'] }, waiting_on: { type: 'string' } }), annotations: { title: 'Jarvis: change task' } },
   { name: 'jarvis_done', description: 'Mark a task done, by id or by words from its title.', inputSchema: S({ id: { type: 'string' }, match: { type: 'string' } }), annotations: { title: 'Jarvis: mark done' } },
   { name: 'jarvis_note', description: "Save something he said for Jarvis to sort later (an idea, a thought, a change of plan) when it isn't clearly one task.", inputSchema: S({ text: { type: 'string' } }, ['text']), annotations: { title: 'Jarvis: note' } },
@@ -43,6 +45,10 @@ const TOOLS = [
   { name: 'jarvis_snooze', description: "Hold reminders and check-ins: 'don't bug me for 2 hours'. minutes 0 ends the snooze. Urgent reminders still come.", inputSchema: S({ minutes: { type: 'integer' }, until: { type: 'string', description: 'Local HH:MM today, instead of minutes' } }), annotations: { title: 'Jarvis: snooze' } },
   { name: 'jarvis_checkins', description: "Set the times his phone asks 'Tell Jarvis what you did' (24-hour HH:MM, America/Toronto).", inputSchema: S({ times: { type: 'array', items: { type: 'string' } }, days: { type: 'string', enum: ['weekdays', 'every day'] }, off: { type: 'boolean' } }), annotations: { title: 'Jarvis: check-in times' } },
   { name: 'jarvis_agent_schedule', description: "Set when one of his agents runs (e.g. 'Fee Notes on the last Wednesday of the month at 6 pm', 'Makeup Balance every Friday at 8'). Say back the schedule.", inputSchema: S({ agent: { type: 'string', description: 'Agent name, e.g. Fee Notes' }, freq: { type: 'string', enum: ['off', 'daily', 'weekly', 'monthly'] }, weekday: { type: 'string', enum: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] }, which: { type: 'string', enum: ['last', '1', '2', '3', '4', 'date'], description: 'Monthly only: which weekday of the month, or a fixed date' }, date: { type: 'integer', description: 'Monthly by date: day 1-28' }, time: { type: 'string', description: '24-hour HH:MM' } }, ['agent', 'freq']), annotations: { title: 'Jarvis: agent schedule' } },
+  { name: 'jarvis_food_log', description: "He ate or drank something. One entry per food. His regular foods (e.g. 'coffee' = how he takes it) are matched by name and their calories used; for a food that isn't a regular, give your best calorie estimate in kcal (it is marked as an estimate).", inputSchema: S({ items: { type: 'array', items: S({ food: { type: 'string', description: 'In his words, e.g. coffee, 2 rotis with dal' }, amount: { type: 'number', description: 'How many servings, default 1' }, kcal: { type: 'number', description: 'Your estimate for the whole amount, only for a food that is not a regular' }, protein: { type: 'number', description: 'Optional grams, estimate' }, time: { type: 'string', description: 'Local HH:MM if not now' } }, ['food']) }, date: { type: 'string', description: 'YYYY-MM-DD if not today' } }, ['items']), annotations: { title: 'Jarvis: food log' } },
+  { name: 'jarvis_food_regular', description: "Teach Jarvis one of his regular foods or drinks and how he has it, so saying its name later logs it with the right calories. Also use to change or remove one.", inputSchema: S({ name: { type: 'string', description: 'e.g. Coffee' }, how: { type: 'string', description: 'How he has it, e.g. double double: 2 cream, 2 sugar, medium' }, kcal: { type: 'number', description: 'Calories per serving (your estimate if he gave none)' }, protein: { type: 'number' }, also_called: { type: 'array', items: { type: 'string' }, description: 'Other words he uses for it' }, remove: { type: 'boolean' } }, ['name']), annotations: { title: 'Jarvis: regular food' } },
+  { name: 'jarvis_food_today', description: "What he has eaten on a day, with calories, and his regular foods.", inputSchema: S({ date: { type: 'string' } }), annotations: { readOnlyHint: true, title: 'Jarvis: food today' } },
+  { name: 'jarvis_file_rule', description: "Remember which project a kind of task belongs to, e.g. anything about the car goes to Camry Maintenance.", inputSchema: S({ words: { type: 'array', items: { type: 'string' }, description: 'Words that mark such tasks, e.g. car, camry, oil change' }, project: { type: 'string', description: 'Project name' } }, ['words', 'project']), annotations: { title: 'Jarvis: filing rule' } },
   { name: 'sync_changes', description: 'For the Jarvis app only; never call this in a conversation. Returns changes made by voice since a sequence number.', inputSchema: S({ since: { type: 'integer' } }, ['since']), annotations: { readOnlyHint: true, title: 'Jarvis app sync (pull)' } },
   { name: 'sync_put', description: 'For the Jarvis app only; never call this in a conversation. The app sends its current records.', inputSchema: S({ since: { type: 'integer' }, docs: { type: 'array', items: { type: 'object' } } }, ['docs']), annotations: { title: 'Jarvis app sync (push)' } },
   { name: 'jarvis_agents', description: "What his agents (Centre Admin, Makeup Balance, ...) are waiting on him for: their open questions and drafts.", inputSchema: S({}), annotations: { readOnlyHint: true, title: 'Jarvis: agents waiting' } },
@@ -80,6 +86,18 @@ async function push(env, title, body, opts = {}) {
   const r = await fetch('https://ntfy.sh/' + env.NTFY_TOPIC, { method: 'POST', body, headers: { Title: title.replace(/[^\x20-\x7E]/g, ''), Priority: opts.urgent ? '5' : opts.low ? '2' : '4', Tags: opts.tag || 'bell', Click: opts.click || 'https://claude.ai/new' } });
   return r.ok;
 }
+const PJ = (p) => p && !p.agent && (p.status || 'active') !== 'done';
+async function fileProject(db, title, named) {
+  const ps = (await all(db, 'projects')).filter(PJ);
+  if (named) { const n = String(named).toLowerCase(); const p = ps.find(x => String(x.name).toLowerCase() === n) || ps.find(x => String(x.name).toLowerCase().includes(n)) || ps.reduce((b, x) => { const v = sim(named, x.name); return v > b.v ? { p: x, v } : b; }, { p: null, v: 0 }).p; if (p) return { id: p.id, name: p.name }; }
+  const rules = (await get(db, 'filing', 'rules'))?.rules || [], tw = ' ' + String(title).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ') + ' ';
+  for (const r of rules) if ((r.words || []).some(w => w && tw.includes(' ' + String(w).toLowerCase() + ' '))) { const p = ps.find(x => x.id === r.proj); if (p) return { id: p.id, name: p.name, rule: true }; }
+  const g = ps.map(p => ({ p, v: sim(title, p.name + ' ' + (p.next || '')) })).filter(x => x.v > 0).sort((x, y) => y.v - x.v).slice(0, 3);
+  return { ask: true, guesses: g.map(x => x.p.name) };
+}
+const mealOf = (h) => { const m = +h.slice(0, 2) * 60 + +h.slice(3, 5); return m < 660 ? 'breakfast' : m < 900 ? 'lunch' : m < 1050 ? 'snack' : m < 1290 ? 'dinner' : 'late snack'; };
+function matchFood(foods, text) { const q = String(text).toLowerCase(); let top = null, sc = 0; for (const f of foods) { for (const n of [f.name, ...(f.aka || [])]) { const nn = String(n || '').toLowerCase(); if (!nn) continue; const v = q === nn ? 2 : new RegExp('\\b' + nn.replace(/[^a-z0-9 ]/g, '') + 's?\\b').test(q) ? 1.5 : sim(q, nn); if (v > sc) { sc = v; top = f; } } } return sc >= 0.8 ? top : null; }
+async function foodDay(db, d) { const log = (await all(db, 'foodlog')).filter(x => x.date === d && !x.gone).sort((x, y) => String(x.at).localeCompare(String(y.at))); return { date: d, entries: log.map(x => ({ id: x.id, food: x.text, time: t12(x.at), meal: x.meal, kcal: x.kcal, estimate: !!x.est })), total_kcal: Math.round(log.reduce((s, x) => s + (+x.kcal || 0), 0)) }; }
 async function callTool(env, name, a) {
   const db = env.DB, td = ymd();
   if (name === 'jarvis_overview') {
@@ -108,12 +126,13 @@ async function callTool(env, name, a) {
     const title = String(a.title || '').trim().slice(0, 200); if (!title) throw new Error('A title is needed.');
     const tasks = await all(db, 'tasks'); const m0 = best(tasks, title);
     if (!a.force && m0.t && (m0.score >= 0.6 || String(m0.t.t).toLowerCase() === title.toLowerCase())) return { added: false, reason: 'A similar task is already on the list. Ask him: same thing (then just update it), or add it anyway (force: true)?', existing: { id: m0.t.id, title: m0.t.t, due: m0.t.due || null } };
+    const fp = await fileProject(db, title, a.project);
     const id = newId('tv'), due = /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : null;
     const wk = monOf(td), wkN = tasks.filter(t => t.wk === wk).reduce((m, t) => Math.max(m, +t.wkN || 0), 0) + 1;
     const onWk = !(due && due > addD(wk, 6));
-    await put(db, 'tasks', id, { t: title, a: a.area || 'other', s: 'ready', p: 3, est: a.minutes || null, due, hard: false, ai: false, next: '', n: a.notes || '', src: 'voice ' + td, since: td, up: nowIso(), ...(onWk ? { wk, wkN, day: null, pin: false } : {}) }, { kind: 'add' });
+    await put(db, 'tasks', id, { t: title, a: a.area || 'other', s: 'ready', p: 3, est: a.minutes || null, due, hard: false, ai: false, next: '', n: a.notes || '', src: 'voice ' + td, since: td, up: nowIso(), ...(fp.id ? { proj: fp.id } : {}), ...(onWk ? { wk, wkN, day: null, pin: false } : {}) }, { kind: 'add' });
     let reminder = null; if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(a.remind_at || '')) { reminder = newId('rm'); await db.prepare('INSERT INTO docs (col,id,json,version,updated_at) VALUES (?,?,?,1,?)').bind('reminders', reminder, JSON.stringify({ text: title, at: a.remind_at, task_id: id, tries: 0, status: 'pending', made: nowIso() }), nowIso()).run(); }
-    return { added: true, id, title, due, reminder_at: reminder ? a.remind_at : null };
+    return { added: true, id, title, due, reminder_at: reminder ? a.remind_at : null, project: fp.name || null, ...(fp.ask ? { project_unsure: 'Not sure which project this belongs to. Ask him once; Jarvis will also ask in the app.', guesses: fp.guesses } : {}) };
   }
   if (name === 'jarvis_update_task') {
     const tasks = await all(db, 'tasks'); const f = findTask(tasks, a, false); if (f.err) return f;
@@ -207,6 +226,38 @@ async function callTool(env, name, a) {
     sc.text = sc.freq === 'off' ? 'Only when asked' : sc.freq === 'daily' ? `Every day at ${at}` : sc.freq === 'weekly' ? `Every ${D[sc.dow]} at ${at}` : (sc.last ? `Last ${D[sc.dow]} of the month` : sc.nth ? `${N[sc.nth]} ${D[sc.dow]} of the month` : `Day ${sc.dom} of the month`) + ` at ${at}`;
     await put(db, 'projects', p.id, { ...p, schedule: sc, up: nowIso() }, { kind: 'set' });
     return { saved: true, agent: String(p.name).replace(/^Agent:\s*/, ''), schedule: sc.text };
+  }
+  if (name === 'jarvis_food_log') {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : td, foods = await all(db, 'foods'), out = [], ask = [];
+    for (const it of (a.items || []).slice(0, 12)) {
+      const text = String(it.food || '').trim().slice(0, 120); if (!text) continue; const amt = +it.amount > 0 ? +it.amount : 1, at = /^\d\d:\d\d$/.test(it.time || '') ? it.time : (d === td ? hm() : '12:00');
+      const f = matchFood(foods, text); let kcal = null, est = false, protein = null;
+      if (f) { kcal = Math.round((+f.kcal || 0) * amt); protein = f.protein ? Math.round(f.protein * amt) : null; }
+      else if (+it.kcal > 0) { kcal = Math.round(+it.kcal); est = true; protein = +it.protein || null; }
+      else { ask.push(text); continue; }
+      const id = newId('fl'); await put(db, 'foodlog', id, { date: d, at, text: f ? (amt !== 1 ? amt + ' × ' : '') + f.name : text, said: text, food: f ? f.id : null, amount: amt, kcal, protein, est, meal: mealOf(at), src: 'voice', up: nowIso() }, { kind: 'set' });
+      out.push({ food: f ? f.name : text, kcal, regular: !!f, how: f?.how || null, estimate: est });
+    }
+    const day = await foodDay(db, d);
+    return { logged: out, need_calorie_estimate_for: ask.length ? ask : undefined, today_total_kcal: day.total_kcal, tip: out.some(o => o.estimate) ? 'For a new food he eats often, offer to save it as a regular (jarvis_food_regular).' : undefined };
+  }
+  if (name === 'jarvis_food_regular') {
+    const foods = await all(db, 'foods'), nm = String(a.name || '').trim().slice(0, 60); if (!nm) throw new Error('A name is needed.');
+    const ex = foods.find(f => String(f.name).toLowerCase() === nm.toLowerCase()) || matchFood(foods, nm);
+    if (a.remove) { if (!ex) return { removed: false, reason: 'No regular food by that name.' }; await put(db, 'foods', ex.id, { ...ex, gone: true, up: nowIso() }); return { removed: ex.name }; }
+    const doc = { ...(ex || {}), name: ex ? ex.name : nm.charAt(0).toUpperCase() + nm.slice(1), how: a.how ?? ex?.how ?? '', kcal: +a.kcal > 0 ? Math.round(+a.kcal) : (ex?.kcal || null), protein: +a.protein > 0 ? +a.protein : (ex?.protein || null), aka: [...new Set([...(ex?.aka || []), ...(a.also_called || []).map(x => String(x).toLowerCase().slice(0, 40))])].slice(0, 10), gone: false, up: nowIso() };
+    const id = ex ? ex.id : 'fd_' + nm.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30); await put(db, 'foods', id, doc);
+    return { saved: doc.name, how: doc.how, kcal: doc.kcal, was_new: !ex };
+  }
+  if (name === 'jarvis_food_today') {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? a.date : td; const day = await foodDay(db, d);
+    return { ...day, regulars: (await all(db, 'foods')).filter(f => !f.gone).map(f => ({ name: f.name, how: f.how, kcal: f.kcal })) };
+  }
+  if (name === 'jarvis_file_rule') {
+    const ps = (await all(db, 'projects')).filter(PJ), fp = await fileProject(db, '', a.project); if (!fp.id) return { saved: false, reason: 'No project by that name.', projects: ps.map(p => p.name).slice(0, 25) };
+    const cur = (await get(db, 'filing', 'rules')) || { rules: [] }, w = (a.words || []).map(x => String(x).toLowerCase().trim()).filter(Boolean).slice(0, 8);
+    const rules = [...(cur.rules || []).filter(r => r.proj !== fp.id || !(r.words || []).some(x => w.includes(x))), { words: w, proj: fp.id, at: nowIso() }];
+    await put(db, 'filing', 'rules', { rules }); return { saved: true, project: fp.name, words: w };
   }
   if (name === 'sync_changes') {
     const since = +a.since || 0;

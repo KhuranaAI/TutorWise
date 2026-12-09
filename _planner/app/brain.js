@@ -2416,7 +2416,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act=msgSen
   $('sheet').hidden=true;const x=document.createElement('button');x.dataset.act='done';x.dataset.id=b.dataset.id;x.dataset.sent='1';x.style.display='none';document.body.appendChild(x);x.click();x.remove()},true);
 /* ---------- v89: Projects portal (new look). Each project: where it stands, what's left, and the trail of what was done ---------- */
 S.plog=[];S.plSubbed=false;
-function plSub(){if(S.plSubbed||!db)return;S.plSubbed=true;db.collection('projlog').onSnapshot(q=>{S.plog=q.docs.map(d=>({id:d.id,...d.data()}));if(isNL()&&S.view==='all')renderList()},e=>console.warn(e))}
+function plSub(){if(S.plSubbed||!db)return;S.plSubbed=true;db.collection('projlog').onSnapshot(q=>{S.plog=q.docs.map(d=>({id:d.id,...d.data()}));S.plLoaded=true;if(isNL()&&S.view==='all')renderList()},e=>console.warn(e))}
 const PLSRC={task:'Finished a task',git:'Code changes',chat:'Building chat',voice:'Told Jarvis',hand:'Added by hand',time:'Time logged'};
 function plOf(p){return S.plog.filter(e=>e.proj===p.id&&!e.hidden&&isDate(e.date||'')).sort((a,b)=>b.date.localeCompare(a.date)||String(b.at||'').localeCompare(String(a.at||'')))}
 function plText(e){const s=String(e.text||'').replace(/^(Done|Built):\s+/,'');return s.charAt(0).toUpperCase()+s.slice(1)}
@@ -2492,6 +2492,171 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
     plHide:async()=>{await db.doc('projlog/'+id).update({hidden:true,at:stamp()});$('sheet').hidden=true;toast('Taken off the trail.',1400)},
     plSrcOk:async()=>{const p=S.projects.find(x=>x.id===id);if(!p)return;await db.doc('projects/'+id).update({src:{...(p.src||{}),ok:true,by:'him',at:today()},up:stamp()});toast('Saved. The nightly run will use these.',1800)},
     plSrcSave:async()=>{const sp=v=>v.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,30);await db.doc('projects/'+id).update({src:{git:sp($('psG').value),chats:sp($('psC').value),ok:true,by:'him',at:today()},up:stamp()});$('sheet').hidden=true;toast('Saved.',1200)}};
+  if(H[a]){e.stopImmediatePropagation();e.preventDefault();try{await H[a]()}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}}},true);
+/* ---------- v90: food journal, trail keeper, filing rules, idea filter, priority tracker ---------- */
+S.foods=[];S.flog=[];S.filing={rules:[]};S.prio=null;S.hxSubbed=false;S.plLoaded=false;S.fdDay='';
+const FW_STOP=new Set('a an the to for of and or on in at my me i is it be do get go up with about from this that his her their our some any by as into out off had have ate drank'.split(' '));
+const fWords=x=>String(x||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>1&&!FW_STOP.has(w)).map(w=>w.replace(/(ing|ed|es|s)$/,'')).map(w=>w.length>4?w.slice(0,4):w);
+function fSim(a,b){const A=new Set(fWords(a)),B=new Set(fWords(b));if(!A.size||!B.size)return 0;let n=0;for(const w of A)if(B.has(w))n++;return n/Math.min(A.size,B.size)*(n>=2||Math.min(A.size,B.size)<=2?1:.6)}
+function hxSub(){if(S.hxSubbed||!db||!S.loaded)return;S.hxSubbed=true;const err=e=>console.warn(e),rr=()=>{try{if(S.view==='food')renderFood();if(S.view==='life')renderNLLife();if(S.view==='all'&&isNL())renderList()}catch(e){}};
+  db.collection('foods').onSnapshot(q=>{S.foods=q.docs.map(d=>({id:d.id,...d.data()})).filter(f=>!f.gone).sort((a,b)=>String(a.name).localeCompare(String(b.name)));rr()},err);
+  db.collection('foodlog').where('date','>=',addD(today(),-60)).onSnapshot(q=>{S.flog=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>!x.gone);rr()},err);
+  db.doc('filing/rules').onSnapshot(d=>{S.filing=d.exists?d.data():{rules:[]};rr()},err);
+  db.doc('agent/prio').onSnapshot(d=>{S.prio=d.exists?d.data():null;try{FM.clear()}catch(e){}rr()},err);
+  if(typeof plSub==='function')plSub()}
+setTimeout(function hxWait(){if(db&&S.loaded)hxSub();else setTimeout(hxWait,1500)},1500);
+/* Jarvis's own copy for voice: food, filing rules and priorities go up with the rest */
+{const _sd90=syDocs;syDocs=function(){const o=_sd90(),cut=addD(today(),-14);for(const f of S.foods||[]){const{id,...d}=f;o.push({col:'foods',id,data:d})}
+  for(const x of S.flog||[])if(x.date>=cut){const{id,...d}=x;o.push({col:'foodlog',id,data:d})}
+  if(S.filing)o.push({col:'filing',id:'rules',data:S.filing});return o}}
+
+/* ---------- food ---------- */
+const MEALS=['breakfast','lunch','snack','dinner','late snack'];
+const mealOf=h=>{const m=toM(h);return m<660?'breakfast':m<900?'lunch':m<1050?'snack':m<1290?'dinner':'late snack'};
+function foodMatch(text){const q=String(text).toLowerCase().trim();let top=null,sc=0;for(const f of S.foods)for(const n of [f.name,...(f.aka||[])]){const nn=String(n||'').toLowerCase().replace(/[^a-z0-9 ]/g,'');if(!nn)continue;const v=q===nn?2:new RegExp('\\b'+nn+'s?\\b').test(q)?1.5:fSim(q,nn);if(v>sc){sc=v;top=f}}return sc>=.8?top:null}
+const fdDay=d=>S.flog.filter(x=>x.date===d).sort((a,b)=>String(a.at).localeCompare(String(b.at)));
+const fdKcal=d=>Math.round(fdDay(d).reduce((s,x)=>s+(+x.kcal||0),0));
+async function foodAdd(items,src){const out=[],need=[];const d=S.fdDay||today();
+  for(const it of (items||[]).slice(0,12)){const text=String(it.food||'').trim().slice(0,120);if(!text)continue;const amt=+it.amount>0?+it.amount:1,at=/^\d\d:\d\d$/.test(it.time||'')?it.time:(d===today()?nowHM():'12:00'),f=foodMatch(text);
+    let kcal=null,est=false;if(f)kcal=Math.round((+f.kcal||0)*amt);else if(+it.kcal>0){kcal=Math.round(+it.kcal);est=true}else{need.push(text);continue}
+    const doc={date:isDate(it.date||'')?it.date:d,at,text:f?(amt!==1?amt+' × ':'')+f.name:text,said:text,food:f?f.id:null,amount:amt,kcal,protein:f&&f.protein?Math.round(f.protein*amt):(+it.protein||null),est,meal:mealOf(at),src:src||'app',up:stamp()};
+    const id='fl'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);await db.collection('foodlog').doc(id).set(doc);S.flog=[...S.flog.filter(x=>x.id!==id),{id,...doc}];out.push(doc)}
+  return {out,need}}
+async function foodEstimate(text){if(typeof sample==='undefined'||!sample)return null;
+  const p=`Estimate the calories in what this person ate. Reply only JSON {"items":[{"food":"short name","amount":1,"kcal":number,"protein":grams}]}. Split separate foods into separate items. Typical Canadian/Indian home portions unless a size is given.\nThey said: ${JSON.stringify(text)}`;
+  try{const r=await sample.json(p,{modelTier:'default',cache:false});return Array.isArray(r?.items)?r.items:null}catch(e){console.warn(e);return null}}
+async function foodSay(text){text=String(text||'').trim();if(!text)return;const parts=text.split(/\s*(?:,|\band\b|\+|&)\s*/i).filter(Boolean),reg=[],rest=[];
+  for(const p of parts){const m=p.match(/^(\d+(?:\.\d+)?)\s*(?:x\s*)?(.+)$/i),amt=m?+m[1]:1,nm=m?m[2]:p;(foodMatch(nm)?reg:rest).push({food:nm,amount:amt})}
+  let est=[];if(rest.length){toast('Working out the calories…',1600);est=(await foodEstimate(rest.map(r=>(r.amount!==1?r.amount+' ':'')+r.food).join(', ')))||[]}
+  const r=await foodAdd([...reg,...est],'app'),miss=rest.length&&!est.length;
+  toast(r.out.length?`Logged ${r.out.map(x=>x.text).join(', ')}: ${r.out.reduce((s,x)=>s+(+x.kcal||0),0)} kcal.`+(miss?' I couldn’t estimate the rest.':''):miss?'I couldn’t work out the calories. Add it with a number.':'Nothing logged.',2600);renderFood()}
+function fdLine(d){const L=fdDay(d),a=300,b=1440,pos=h=>Math.max(0,Math.min(100,(toM(h)-a)/(b-a)*100)),now=d===today()?pos(nowHM()):null;
+  return `<div class="fdline" role="img" aria-label="${L.length} things eaten on this day"><div class="fdaxis">${[6,9,12,15,18,21].map(h=>`<span style="left:${pos(String(h).padStart(2,'0')+':00')}%">${h>12?h-12:h}${h>=12?'p':'a'}</span>`).join('')}</div>
+    <div class="fdtrack">${now!=null?`<i class="fdnow" style="left:${now}%"></i>`:''}${L.map(x=>`<b class="fdm${x.est?' est':''}" style="left:${pos(x.at)}%;--s:${Math.max(10,Math.min(26,8+(+x.kcal||0)/30))}px" title="${esc(x.text)}"></b>`).join('')}</div></div>`}
+function fdWeek(d){const days=[...Array(7)].map((_,i)=>addD(d,i-6)),v=days.map(fdKcal),mx=Math.max(1200,+S.settings.kcalTarget||0,...v),tg=+S.settings.kcalTarget||0;
+  return `<div class="fdwk">${tg?`<i class="fdtg" style="bottom:${tg/mx*100}%"></i>`:''}${days.map((x,i)=>`<button class="fdwd${x===d?' on':''}" data-act="fdDay" data-d="${x}" aria-label="${esc(dayName(x))}: ${v[i]} kcal"><span style="--h:${v[i]/mx*100}%"></span><small>${v[i]?v[i]:''}</small><em>${esc(dayName(x).slice(0,2))}</em></button>`).join('')}</div>`}
+function renderFood(){const el=$('v-food');if(!el)return;const d=S.fdDay||today(),L=fdDay(d),tot=fdKcal(d),tg=+S.settings.kcalTarget||0,isT=d===today();
+  const g=MEALS.map(m=>[m,L.filter(x=>(x.meal||mealOf(x.at))===m)]).filter(([,l])=>l.length);
+  el.innerHTML=`<div class="fdpg">
+    <div class="fdtop"><div><div class="fdday"><button class="sm ghost" data-act="fdDay" data-d="${addD(d,-1)}" aria-label="Day before">‹</button><span>${isT?'Today':esc(dayName(d))}</span>${isT?'':`<button class="sm ghost" data-act="fdDay" data-d="${addD(d,1)}" aria-label="Next day">›</button>`}</div>
+      <div class="fdtot"><b>${tot.toLocaleString()}</b> kcal${tg?` <span>of ${tg.toLocaleString()}</span>`:''}</div>${L.some(x=>x.est)?'<p class="m">Hollow marks are Jarvis’s estimates.</p>':''}</div></div>
+    ${fdLine(d)}
+    <form class="fdadd" data-act="fdLogF"><input id="fdIn" placeholder="What did you have? e.g. coffee, 2 rotis and dal" autocomplete="off" enterkeyhint="done" aria-label="What did you have"><button class="sm pri" data-act="fdLog">Log it</button></form>
+    <div class="fdcols"><section>${g.length?g.map(([m,l])=>`<h3>${m.charAt(0).toUpperCase()+m.slice(1)}</h3><ul class="fdl">${l.map(x=>{const f=S.foods.find(y=>y.id===x.food);return `<li><button data-act="fdEdit" data-id="${x.id}"><time>${esc(t12(x.at))}</time><span><b>${esc(x.text)}</b>${f&&f.how?`<small>${esc(f.how)}</small>`:x.est?'<small>Estimated</small>':''}</span><em>${x.kcal??'?'}</em></button></li>`}).join('')}</ul>`).join(''):`<p class="fdempty">Nothing logged ${isT?'yet today':'this day'}. Say “I had a coffee” to Jarvis, or type it above.</p>`}</section>
+    <aside><h3>The last 7 days</h3>${fdWeek(d)}${tg?'':`<button class="sm ghost" data-act="fdTarget" style="padding-left:0">Set a daily target</button>`}
+      <h3>Your regulars</h3><p class="m" style="margin:0 0 6px">Say the name and Jarvis logs it the way you have it.</p><ul class="fdreg">${S.foods.map(f=>`<li><button data-act="fdReg" data-id="${f.id}"><span><b>${esc(f.name)}</b>${f.how?`<small>${esc(f.how)}</small>`:''}</span><em>${f.kcal??'?'}</em></button></li>`).join('')||'<li class="m">None yet.</li>'}</ul>
+      <button class="sm" data-act="fdReg" data-id="" style="margin-top:8px">Add a regular</button>${tg?`<button class="sm ghost" data-act="fdTarget">Change the daily target</button>`:''}</aside></div></div>`}
+function fdEditSheet(id){const x=S.flog.find(y=>y.id===id);if(!x)return;
+  sheet(`<h3 style="font:600 20px var(--hd,var(--disp));margin:0">${esc(x.text)}</h3><p class="why" style="margin:4px 0 10px">${x.est?'Jarvis estimated this one. Fix it if you know better.':'From your regulars.'}</p>
+    <label for="feK">Calories</label><input id="feK" type="number" min="0" step="10" value="${x.kcal??''}"><label for="feT">Time</label><input id="feT" type="time" value="${x.at||'12:00'}">
+    <div class="row" style="margin-top:12px;gap:8px"><button class="sm pri" data-act="feSave" data-id="${id}">Save</button>${x.food?'':`<button class="sm" data-act="feReg" data-id="${id}">Save as a regular</button>`}<button class="sm ghost" data-act="feDel" data-id="${id}">Remove</button><button class="sm ghost" data-act="close">Cancel</button></div>`)}
+function fdRegSheet(id,pre){const f=id?S.foods.find(y=>y.id===id):(pre||{});
+  sheet(`<h3 style="font:600 20px var(--hd,var(--disp));margin:0">${id?esc(f.name):'A regular food or drink'}</h3><p class="why" style="margin:4px 0 10px">Say its name to Jarvis and it’s logged with these calories.</p>
+    <label for="frN">Name</label><input id="frN" value="${esc(f.name||'')}" placeholder="Coffee"><label for="frH">How you have it</label><input id="frH" value="${esc(f.how||'')}" placeholder="Double double, medium">
+    <label for="frK">Calories per serving</label><input id="frK" type="number" min="0" step="5" value="${f.kcal??''}"><label for="frA">Other names you use (comma between)</label><input id="frA" value="${esc((f.aka||[]).join(', '))}" placeholder="tims, my coffee">
+    <div class="row" style="margin-top:12px;gap:8px"><button class="sm pri" data-act="frSave" data-id="${id||''}">Save</button>${!id&&typeof sample!=='undefined'&&sample?'<button class="sm" data-act="frEst">Estimate the calories</button>':''}${id?`<button class="sm ghost" data-act="frDel" data-id="${id}">Remove</button>`:''}<button class="sm ghost" data-act="close">Cancel</button></div>`)}
+(function fdMount(){try{const v=$('v-life');if(v&&!$('v-food'))v.insertAdjacentHTML('afterend','<section id="v-food" hidden></section>')}catch(e){console.warn(e)}})();
+{const _sh90=show;show=function(v){_sh90(v);try{const x=$('v-food');if(x)x.hidden=v!=='food';if(v==='food'){$('hTitle').textContent='Food';if(!DESK.on)$('btnBack').hidden=false;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==='life'));window.scrollTo(0,0);hxSub();renderFood()}}catch(e){console.warn(e)}}}
+
+/* ---------- trail keeper: every finished task in a project goes on its trail the same day ---------- */
+async function trailKeep(){if(!db||!S.loaded||!S.plLoaded||!autoOk())return;const cut=addD(today(),-21),have=new Set(S.plog.map(e=>e.ref).filter(Boolean)),st=[];
+  for(const t of S.tasks.values()){if(t.s!=='done'||!t.proj||!t.doneAt||have.has(t.id))continue;const d=dayOf(t.doneAt);if(!isDate(d)||d<cut)continue;
+    const doc={proj:t.proj,date:d,text:'Done: '+T(t),src:/voice/.test(t.src||'')||t.extra?'voice':'task',ref:t.id,at:stamp(),auto:true};st.push(['pl_t_'+t.id,doc]);have.add(t.id)}
+  for(const [id,doc] of st.slice(0,40)){await db.collection('projlog').doc(id).set(doc).catch(()=>{})}}
+setInterval(()=>{try{trailKeep()}catch(e){}},180000);setTimeout(()=>{try{trailKeep()}catch(e){}},20000);
+
+/* ---------- filing: new tasks go to the right project; rules first, then one quick question ---------- */
+const PJOK=p=>p&&!p.agent&&(p.status||'active')!=='done';
+function fileRule(t){const tw=' '+String(T(t)).toLowerCase().replace(/[^a-z0-9 ]+/g,' ')+' ';for(const r of (S.filing?.rules||[]))if((r.words||[]).some(w=>w&&tw.includes(' '+String(w).toLowerCase()+' '))){const p=S.projects.find(x=>x.id===r.proj);if(PJOK(p))return p}return null}
+function fileGuess(t){return S.projects.filter(PJOK).map(p=>({p,v:fSim(T(t),p.name+' '+(p.next||''))+projTasks(p).filter(x=>x.a&&x.a===t.a).length*.01})).filter(x=>x.v>.05).sort((a,b)=>b.v-a.v).slice(0,3).map(x=>x.p)}
+const unfiled=()=>[...S.tasks.values()].filter(t=>!t.proj&&!t.nofile&&['ready','waiting','idea'].includes(t.s)&&!t.daily&&!t.chore&&!t.rtn&&String(t.since||'')>=addD(today(),-7)).sort((a,b)=>String(b.since||'').localeCompare(String(a.since||'')));
+async function fileAuto(){if(!db||!S.loaded||!autoOk())return;let n=0;for(const t of unfiled()){const p=fileRule(t);if(p&&n<20){n++;await db.doc('tasks/'+t.id).update({proj:p.id,filedBy:'rule',up:stamp()}).catch(()=>{})}}}
+setInterval(()=>{try{fileAuto()}catch(e){}},120000);setTimeout(()=>{try{fileAuto()}catch(e){}},25000);
+function fileCard(){const l=unfiled().filter(t=>!fileRule(t));if(!l.length)return'';const L=l.slice(0,3);
+  return `<div class="hxc"><h3>Which project?${l.length>3?` <span>${l.length} to sort</span>`:''}</h3><ul class="fil">${L.map(t=>{const g=fileGuess(t);return `<li><p>${esc(T(t))}</p><div class="row">${g.map(p=>`<button class="sm" data-act="fileTo" data-id="${t.id}" data-p="${p.id}">${esc(p.name)}</button>`).join('')}<select data-act="fileSel" data-id="${t.id}" aria-label="Another project"><option value="">Another…</option>${S.projects.filter(PJOK).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select><button class="sm ghost" data-act="fileNone" data-id="${t.id}">No project</button></div></li>`}).join('')}</ul>
+    ${S.fileLast?fileRuleOffer():''}</div>`}
+function fileRuleOffer(){const x=S.fileLast,t=S.tasks.get(x.t),p=S.projects.find(y=>y.id===x.p);if(!t||!p)return'';const ws=[...new Set(String(T(t)).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w.length>2&&!FW_STOP.has(w)))].slice(0,6);if(!ws.length)return'';
+  return `<div class="filoffer"><p>Always put tasks with one of these words in ${esc(p.name)}?</p><div class="row">${ws.map(w=>`<button class="sm ghost" data-act="fileRule" data-w="${esc(w)}" data-p="${p.id}">${esc(w)}</button>`).join('')}<button class="sm ghost" data-act="fileRuleNo">No thanks</button></div></div>`}
+function fileRulesList(){const R=S.filing?.rules||[];if(!R.length)return'';return `<details class="filrules"><summary>Filing rules · ${R.length}</summary><ul>${R.map((r,i)=>`<li><span>${(r.words||[]).map(esc).join(', ')}</span><span>→ ${esc(S.projects.find(p=>p.id===r.proj)?.name||'(gone)')}</span><button class="sm ghost" data-act="fileRuleDel" data-i="${i}" aria-label="Remove this rule">Remove</button></li>`).join('')}</ul></details>`}
+async function fileRuleAdd(words,pid){const R=[...(S.filing?.rules||[])],ws=words.map(w=>String(w).toLowerCase().trim()).filter(Boolean);const ex=R.find(r=>r.proj===pid);if(ex)ex.words=[...new Set([...(ex.words||[]),...ws])];else R.push({words:ws,proj:pid,at:stamp()});S.filing={rules:R};await db.doc('filing/rules').set({rules:R})}
+{const _pl90=nlProjList;nlProjList=function(){const h=_pl90();return fileCard()+h.replace('<button class="sm" data-act="projects" data-k="edit"',fileRulesList()+'<button class="sm" data-act="projects" data-k="edit"')}}
+
+/* ---------- ideas: now, later (with a month) or no; fun gets 5 to 10% of the week ---------- */
+const ideaOpen=()=>[...S.tasks.values()].filter(t=>(t.s==='idea'||(t.ideaQ&&t.s!=='done'&&t.s!=='parked'))&&(!t.ideaV||(t.ideaV.v==='later'&&String(t.ideaV.month||'')<=today().slice(0,7)))).sort((a,b)=>String(b.since||'').localeCompare(String(a.since||'')));
+function funShare(){const m0=monOf(today());let fun=0,all=0;for(const [d,v] of S.tlog||[]){if(d<m0||d>today())continue;for(const s of (v.segs||[])){const m=Math.max(0,toM(s.e)-toM(s.s));if(['work','teach','hobby'].includes(s.c)){all+=m;if(s.c==='hobby')fun+=m}}}return all?{fun,all,pct:Math.round(fun/all*100)}:null}
+function ideaCard(){const l=ideaOpen();if(!l.length)return'';const t=l[0],f=funShare(),mo=[1,2,3,4,6].map(n=>{const d=new Date(today()+'T12:00:00');d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,7)});
+  return `<div class="hxc idc"><h3>An idea to sort${l.length>1?` <span>${l.length} waiting</span>`:''}</h3><p class="idt">${esc(T(t))}</p>${t.n?`<p class="m">${esc(short(t.n))}</p>`:''}
+    <div class="row"><button class="sm pri" data-act="ideaNow" data-id="${t.id}">Now</button><select data-act="ideaLater" data-id="${t.id}" aria-label="Later, pick a month"><option value="">Later…</option>${mo.map(m=>`<option value="${m}">${new Date(m+'-15T12:00:00').toLocaleString('en-CA',{month:'long',year:'numeric'})}</option>`).join('')}</select><button class="sm ghost" data-act="ideaNo" data-id="${t.id}">No</button><label class="idfun"><input type="checkbox" data-act="ideaFun" data-id="${t.id}"${t.fun?' checked':''}> Fun</label></div>
+    <p class="m" style="margin-top:8px">${f?`Fun so far this week: ${f.pct}% of your working time (aim for 5 to 10%).${f.pct<5?' There’s room for one.':f.pct>10?' Over budget; later may be better.':''}`:'Fun budget: 5 to 10% of the week. No time logged yet this week.'}</p></div>`}
+
+/* ---------- priorities: "this or that?" builds the order of what matters most ---------- */
+const prioPool=()=>S.projects.filter(p=>PJOK(p)&&(p.status||'active')==='active'&&projTasks(p).some(t=>['ready','waiting'].includes(t.s)));
+function prioOrder(){const P=prioPool(),o=(S.prio?.order||[]).filter(id=>P.some(p=>p.id===id)),rest=P.filter(p=>!o.includes(p.id)).sort((a,b)=>((S.prio?.sc||{})[b.id]||1000)-((S.prio?.sc||{})[a.id]||1000)||projTasks(b).length-projTasks(a).length);return [...o,...rest.map(p=>p.id)]}
+function prioPair(){const o=prioOrder();if(o.length<2)return null;const seen=new Set((S.prio?.log||[]).map(x=>[x.a,x.b].sort().join('|')));
+  for(let gap=1;gap<o.length;gap++)for(let i=0;i+gap<o.length;i++){const a=o[i],b=o[i+gap];if(!seen.has([a,b].sort().join('|')))return [a,b]}return null}
+const prioDue=()=>!isQuiet()&&(S.prio?.askedOn||'')!==today()&&!!prioPair();
+function prioCard(force){if(!force&&!prioDue())return'';const pr=prioPair();if(!pr)return'';const [a,b]=pr.map(id=>S.projects.find(p=>p.id===id));if(!a||!b)return'';
+  return `<div class="hxc prc"><h3>This or that?</h3><p class="m" style="margin:0 0 10px">If you could only move one forward this week, which would it be?</p>
+    <div class="prab"><button data-act="prPick" data-w="${a.id}" data-l="${b.id}" style="--pc:var(${pjHue(a)})"><b>${esc(a.name)}</b><small>${projTasks(a).filter(t=>t.s==='ready').length} open</small></button><span aria-hidden="true">or</span><button data-act="prPick" data-w="${b.id}" data-l="${a.id}" style="--pc:var(${pjHue(b)})"><b>${esc(b.name)}</b><small>${projTasks(b).filter(t=>t.s==='ready').length} open</small></button></div>
+    <div class="row" style="margin-top:8px"><button class="sm ghost" data-act="prPick" data-w="${a.id}" data-l="${b.id}" data-eq="1">About the same</button><button class="sm ghost" data-act="prSkip">Not today</button></div></div>`}
+async function prioSave(ch){const cur=S.prio||{};const doc={...cur,...ch,at:stamp()};S.prio=doc;try{FM.clear()}catch(e){}await db.doc('agent/prio').set(doc)}
+async function prioPick(w,l,eq){const o=prioOrder(),log=[...(S.prio?.log||[]),{a:w,b:l,w:eq?null:w,at:stamp()}].slice(-200);
+  if(!eq){const iw=o.indexOf(w),il=o.indexOf(l);if(iw>il&&il>=0){o.splice(iw,1);o.splice(il,0,w)}}
+  await prioSave({order:o,log,askedOn:today(),n:(+S.prio?.n||0)+1})}
+function prioSheet(){const o=prioOrder().map(id=>S.projects.find(p=>p.id===id)).filter(Boolean);
+  sheet(`<h3 style="font:600 22px var(--hd,var(--disp));margin:0">What matters most right now</h3><p class="why" style="margin:4px 0 10px">Top of the list gets planned into your days first. Move things up or down, or answer a “this or that?”.</p>
+    <ol class="prl">${o.map((p,i)=>`<li style="--pc:var(${pjHue(p)})"><span class="prn">${i+1}</span><b>${esc(p.name)}</b><span class="prmv"><button class="sm ghost" data-act="prMove" data-id="${p.id}" data-d="-1" aria-label="Move ${esc(p.name)} up"${i?'':' disabled'}>↑</button><button class="sm ghost" data-act="prMove" data-id="${p.id}" data-d="1" aria-label="Move ${esc(p.name)} down"${i<o.length-1?'':' disabled'}>↓</button></span></li>`).join('')}</ol>
+    ${prioPair()?`<div class="row" style="margin-top:10px"><button class="sm" data-act="prAsk">Ask me a “this or that?”</button></div>`:''}`)}
+/* the order nudges planning: tasks in the top projects rank a little higher */
+{const _rk90=rankOf;rankOf=function(t,noLife){const v=_rk90(t,noLife);try{if(!t||!t.proj||!S.prio?.order)return v;const o=prioOrder(),i=o.indexOf(t.proj);if(i<0)return v;return v+.9*Math.max(0,1-i/Math.max(4,o.length*.6))}catch(e){return v}}}
+
+/* ---------- Life tab: the new pieces sit on top; everything that was there stays ---------- */
+{const _rl90=renderNLLife;renderNLLife=function(){_rl90();try{hxSub();const el=$('v-life');if(!el)return;const R=(act,t,s,v)=>`<button class="lnk" data-act="${act}"${v?` data-v="${v}"`:''}><span class="grow">${t}<small>${s}</small></span></button>`;
+  const k=fdKcal(today()),o=prioOrder().slice(0,3).map(id=>S.projects.find(p=>p.id===id)?.name).filter(Boolean);
+  const top=prioCard()+ideaCard(),rows=R('nlGo','Food journal',k?k.toLocaleString()+' kcal so far today':'Nothing logged today','food')+R('prSheet','What matters most right now',o.length?o.map(esc).join(', '):'Answer a few “this or that?” questions');
+  const w=el.querySelector('.why');if(w)w.insertAdjacentHTML('afterend',(top?`<div class="hxtop">${top}</div>`:'')+rows);else el.insertAdjacentHTML('afterbegin',top+rows)}catch(e){console.warn(e)}}}
+
+/* ---------- talking to Jarvis in the app: food, regulars and filing rules ---------- */
+{const _ip90=intakePrompt;intakePrompt=function(t){const fr=(S.foods||[]).map(f=>`${f.name}${f.how?' ('+f.how+')':''}${f.kcal?' '+f.kcal+' kcal':''}`).join('; ');
+  return _ip90(t)+`\nFood: when he says he ate or drank something, add {"op":"food","items":[{"food":"in his words","amount":1,"kcal":estimate for the whole amount ONLY if it is not one of his regulars,"time":"HH:MM if he said"}]}. His regulars: ${fr||'none yet'}. When he says how he has something regularly ("my coffee is a double double"), add {"op":"food_regular","name":"Coffee","how":"double double","kcal":estimate per serving,"aka":["other words"]}. When he says a kind of task always belongs to a project, add {"op":"file_rule","words":["car"],"project":"Camry Maintenance"}.`}}
+{const _ao90=applyOps;applyOps=async function(ops,src,wasCheck){const l=Array.isArray(ops)?ops:[],mine=l.filter(o=>o&&['food','food_regular','file_rule'].includes(o.op)),rest=l.filter(o=>!o||!['food','food_regular','file_rule'].includes(o.op));
+  const done=[];for(const o of mine.slice(0,4)){try{
+    if(o.op==='food'){const r=await foodAdd(o.items,'chat');if(r.out.length)done.push('food: '+r.out.map(x=>`${x.text} ${x.kcal} kcal`).join(', '));if(r.need.length)done.push('food not logged (no calories): '+r.need.join(', '))}
+    if(o.op==='food_regular'&&o.name){const nm=String(o.name).trim().slice(0,60),ex=S.foods.find(f=>f.name.toLowerCase()===nm.toLowerCase()),id=ex?ex.id:'fd_'+nm.toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,30);
+      const fd={...(ex||{}),name:ex?ex.name:nm.charAt(0).toUpperCase()+nm.slice(1),how:o.how??ex?.how??'',kcal:+o.kcal>0?Math.round(+o.kcal):(ex?.kcal||null),aka:[...new Set([...(ex?.aka||[]),...(o.aka||[]).map(x=>String(x).toLowerCase())])].slice(0,10),gone:false,up:stamp()};delete fd.id;await db.collection('foods').doc(id).set(fd);done.push('regular food saved: '+nm)}
+    if(o.op==='file_rule'&&o.project){const q=String(o.project).toLowerCase(),p=S.projects.filter(PJOK).find(x=>x.name.toLowerCase()===q)||S.projects.filter(PJOK).find(x=>x.name.toLowerCase().includes(q));if(p){await fileRuleAdd(o.words||[],p.id);done.push('filing rule: '+(o.words||[]).join(', ')+' → '+p.name)}}
+  }catch(e){console.warn(e)}}
+  const a=await _ao90(rest,src,wasCheck);try{if(S.view==='food')renderFood()}catch(e){}return [...(Array.isArray(a)?a:[]),...done]}}
+
+/* ---------- clicks ---------- */
+document.addEventListener('submit',e=>{if(e.target.matches('.fdadd')){e.preventDefault();const i=$('fdIn');const v=i.value;i.value='';foodSay(v)}},true);
+document.addEventListener('change',async e=>{const x=e.target,a=x.dataset?.act,id=x.dataset?.id;if(!a)return;try{
+  if(a==='fileSel'&&x.value){await db.doc('tasks/'+id).update({proj:x.value,filedBy:'him',up:stamp()});S.fileLast={t:id,p:x.value};renderList()}
+  if(a==='ideaLater'&&x.value){await db.doc('tasks/'+id).update({ideaV:{v:'later',month:x.value,at:stamp()},up:stamp()});toast('Saved for later. It comes back in that month.',1800);renderNLLife()}
+  if(a==='ideaFun'){await db.doc('tasks/'+id).update({fun:x.checked,up:stamp()})}}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}},true);
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT'||b.tagName==='FORM')return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='back'&&S.view==='food'){e.stopImmediatePropagation();e.preventDefault();show('life');return}
+  const H={fdLog:()=>{const i=$('fdIn'),v=i.value;i.value='';return foodSay(v)},fdDay:()=>{S.fdDay=b.dataset.d===today()?'':b.dataset.d;renderFood()},fdEdit:()=>fdEditSheet(id),fdReg:()=>fdRegSheet(id),
+    feSave:async()=>{const k=+$('feK').value,t=$('feT').value;await db.doc('foodlog/'+id).update({kcal:k>=0?Math.round(k):null,at:t,meal:mealOf(t),est:false,up:stamp()});$('sheet').hidden=true;toast('Saved.',1200)},
+    feDel:async()=>{await db.doc('foodlog/'+id).update({gone:true,up:stamp()});S.flog=S.flog.filter(x=>x.id!==id);$('sheet').hidden=true;renderFood();toast('Removed.',1200)},
+    feReg:()=>{const x=S.flog.find(y=>y.id===id);fdRegSheet('',{name:x?.text?.replace(/^\d+(\.\d+)? × /,''),kcal:x?Math.round((+x.kcal||0)/(+x.amount||1)):''})},
+    frEst:async()=>{const n=$('frN').value.trim()+' '+$('frH').value.trim();if(!n.trim())return;const r=await foodEstimate(n);if(r&&r[0]){$('frK').value=Math.round(r.reduce((s,x)=>s+(+x.kcal||0),0))}else toast('Couldn’t estimate it.',1600)},
+    frSave:async()=>{const nm=$('frN').value.trim();if(!nm){toast('Give it a name.',1400);return}const fid=id||'fd_'+nm.toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,30),ex=S.foods.find(f=>f.id===fid)||{};
+      const doc={...ex,name:nm,how:$('frH').value.trim(),kcal:+$('frK').value>0?Math.round(+$('frK').value):null,aka:$('frA').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,10),gone:false,up:stamp()};delete doc.id;await db.collection('foods').doc(fid).set(doc);$('sheet').hidden=true;toast('Saved. Say “'+nm.toLowerCase()+'” and it’s logged.',2000)},
+    frDel:async()=>{await db.doc('foods/'+id).update({gone:true,up:stamp()});$('sheet').hidden=true;toast('Removed.',1200)},
+    fdTarget:()=>sheet(`<h3 style="font:600 20px var(--hd,var(--disp));margin:0">Daily calorie target</h3><p class="why" style="margin:4px 0 10px">Optional. Leave it empty for none.</p><label for="ftK">Calories a day</label><input id="ftK" type="number" min="0" step="50" value="${+S.settings.kcalTarget||''}"><div class="row" style="margin-top:12px;gap:8px"><button class="sm pri" data-act="ftSave">Save</button><button class="sm ghost" data-act="close">Cancel</button></div>`),
+    ftSave:async()=>{const k=+$('ftK').value||null;await db.doc('settings/main').update({kcalTarget:k}).catch(()=>{});S.settings.kcalTarget=k;$('sheet').hidden=true;renderFood()},
+    fileTo:async()=>{await db.doc('tasks/'+id).update({proj:b.dataset.p,filedBy:'him',up:stamp()});S.fileLast={t:id,p:b.dataset.p};renderList()},
+    fileNone:async()=>{await db.doc('tasks/'+id).update({nofile:true,up:stamp()});renderList()},
+    fileRule:async()=>{await fileRuleAdd([b.dataset.w],b.dataset.p);S.fileLast=null;toast('Done. Tasks with “'+b.dataset.w+'” go there from now on.',2200);renderList()},
+    fileRuleNo:()=>{S.fileLast=null;renderList()},
+    fileRuleDel:async()=>{const R=[...(S.filing?.rules||[])];R.splice(+b.dataset.i,1);S.filing={rules:R};await db.doc('filing/rules').set({rules:R});renderList()},
+    ideaNow:async()=>{const t0=S.tasks.get(id);await db.doc('tasks/'+id).update({s:t0&&t0.s!=='idea'?t0.s:'ready',ideaV:{v:'now',at:stamp()},up:stamp()});toast('On your list now.',1600);renderNLLife()},
+    ideaNo:async()=>{await db.doc('tasks/'+id).update({s:'parked',ideaV:{v:'no',at:stamp()},up:stamp()});toast('Parked. It won’t come up again.',1600);renderNLLife()},
+    prPick:async()=>{await prioPick(b.dataset.w,b.dataset.l,!!b.dataset.eq);toast('Noted.',1000);if(!$('sheet').hidden)prioSheet();renderNLLife();if(S.view==='all')renderList()},
+    prSkip:async()=>{await prioSave({askedOn:today()});renderNLLife()},
+    prSheet:()=>prioSheet(),prAsk:()=>{const c=prioCard(true);if(c)sheet(c)},
+    prMove:async()=>{const o=prioOrder(),i=o.indexOf(id),j=i+(+b.dataset.d);if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];await prioSave({order:o});prioSheet()}};
   if(H[a]){e.stopImmediatePropagation();e.preventDefault();try{await H[a]()}catch(er){console.warn(er);toast('That didn’t save. Try again.',2000)}}},true);
 /* ---------- background record-keeping is spaced out, and silent in a hidden or out-of-date copy ---------- */
 {const gate=(fn,ms)=>{let last=0,tm=null;return function(){if(S.stale||document.visibilityState!=='visible')return;const n=Date.now(),w=last+ms-n;if(w<=0){last=n;return fn()}if(!tm)tm=setTimeout(()=>{tm=null;if(S.stale||document.visibilityState!=='visible')return;last=Date.now();try{fn()}catch(e){console.warn(e)}},w+50)}};
