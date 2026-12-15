@@ -57,6 +57,13 @@ Modules 2–8 use these stages (some skip one): Learn → Words → Quiz → Bui
 (typing practice + mastery test). The family chat is a message conversation with Aunty or Uncle where she picks or
 types her replies.
 
+## ⚡ Practice (the main way to use a module)
+
+Every module page leads with **Practice**: one screen, always the same. It shows an English sentence, she types or
+says the Hindi (🎤) and gets ✅ or the correct answer with a short reason, then taps Next (Enter works too). A round is
+10 sentences, weakest first; a missed one comes back once before the round ends. Results feed the same weak-spot
+tracking as Review. The step-by-step lessons (flashcards, tiles, chat…) are still there below, marked optional.
+
 ## Module 1 flow
 
 1. **Learn** — tap colour blocks (`Main` / verb / `rahi hoon`), swap verbs live, order blocks, quick checks.

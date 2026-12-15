@@ -2684,7 +2684,7 @@
     if (CUR.id !== "review") S.lastModule = CUR.id;
   }
   const moduleDone = (id) => stagesFor(MODS[id]).every((st) => S.modules[id] && S.modules[id].done[st.id]);
-  const hasProgress = (id) => !!(S.modules[id] && (Object.keys(S.modules[id].done).length || S.modules[id].run));
+  const hasProgress = (id) => !!(S.modules[id] && (Object.keys(S.modules[id].done).length || S.modules[id].run || S.modules[id].practiced));
   const moduleUnlocked = () => true; // every module is open — she can jump ahead any time (stages inside a module still go in order)
 
   function buildG(mod, sid, opts) {
@@ -3744,23 +3744,159 @@
     }));
     const back = h("button", { class: "link-btn back-link" }, "‹ All modules");
     back.addEventListener("click", () => { Sound.play("tap"); showLearn(); });
+    const nPr = practicePool(m.id).length;
+    const practiceBtn = nPr ? h("button", { class: "practice-cta", id: "practice-btn" },
+      h("span", { class: "pc-ic" }, "⚡"),
+      h("span", {}, h("b", {}, "Practice"), h("span", { class: "d" }, "See the English, say or type the Hindi. 10 sentences.")),
+      h("span", { class: "chev" }, "›")) : null;
+    if (practiceBtn) practiceBtn.addEventListener("click", () => { Sound.play("tap"); startPractice(m.id); });
     screen(
       back,
       h("div", { class: "card module-card" },
         h("span", { class: "tag" }, "Module " + m.number),
         h("h2", {}, (m.icon ? m.icon + " " : "") + m.title),
-        h("p", { class: "subtitle" }, `${m.tagline}. About ${m.minutes} minutes · ${STAGES.length} stages.`),
+        h("p", { class: "subtitle" }, m.tagline + "."),
+        practiceBtn),
+      h("div", { class: "card lessons-card" },
+        h("h3", { class: "lessons-h" }, "📚 Step-by-step lessons"),
+        h("p", { class: "small muted" }, `Optional — learn the pattern and words first. ${STAGES.length} parts, about ${m.minutes} minutes.`),
         list,
         P().best ? h("p", { class: "small muted mt" }, `Best mastery score: ${P().best.score}/${P().best.total}`) : null));
     const saved = P().run && P().run.queue && P().run.queue.length ? P().run : null;
     const savedIdx = saved ? STAGES.findIndex((x) => x.id === saved.stageId) : -1;
     actions([saved && savedIdx >= 0 ? {
-      label: `Continue · Stage ${savedIdx + 1}`,
+      label: `Lesson ${savedIdx + 1}`, cls: "ghost",
       onClick: () => { Sound.play("tap"); resumeRun(); }
     } : {
-      label: allDone ? "Play again" : started ? `Continue · Stage ${next + 1}` : "Start",
+      label: allDone ? "Lessons" : started ? `Lesson ${next + 1}` : "Lessons", cls: "ghost",
       onClick: () => { Sound.play("tap"); startStage(allDone ? 0 : next); }
-    }]);
+    }, nPr ? { label: "⚡ Practice", cls: "good", onClick: () => { Sound.play("tap"); startPractice(m.id); } } : null].filter(Boolean));
+  }
+
+  /* ---------------- Practice: one simple drill ----------------
+     See English → type or say the Hindi → ✅ or the correct answer → next.
+     Missed sentences come back once before the round ends. */
+  function practicePool(modId) {
+    const mod = MODS[modId];
+    if (!mod) return [];
+    if (mod.id === M.id) return VERBS.map((v) => ({ key: mod.id + ":" + v.id, en: english(v), roman: romanSentence(v.id), deva: devaSentence(v.id),
+      check: (str) => diagnose(tokenize(str), v.id, { allowDrop: true }) }));
+    return (mod.items || []).filter((it) => it.tokens.length >= 2 && !it.noBuild).map((it) => ({ key: mod.id + ":" + it.id, en: it.en, roman: it.roman, deva: it.deva, cue: it.cue,
+      check: (str) => checkItem(tokenizeG(str), it, mod, { allowDrop: true }) }));
+  }
+  function startPractice(modId) {
+    run = null;
+    view = "practice";
+    const all = practicePool(modId);
+    if (!all.length) return showModule(modId);
+    // Weakest first, the rest shuffled; a round is 10 sentences.
+    const picked = shuffle(all.slice()).sort((a, b) => weakScore(b.key) - weakScore(a.key)).slice(0, 10);
+    const R = { modId, queue: picked.slice(), total: picked.length, done: 0, right: 0, missed: [], again: new Set() };
+    const prog = S.modules[modId];
+    if (prog) { prog.practiced = (prog.practiced || 0) + 1; save(); }
+    practiceCard(R);
+  }
+  function practiceCard(R) {
+    const it = R.queue.shift();
+    if (!it) return practiceEnd(R);
+    let answered = false;
+    dbg.typed = it.roman;
+    dbg.practice = { roman: it.roman };
+    const bar = h("div", { class: "pr-bar" }, h("i", { style: `width:${Math.round(100 * R.done / R.total)}%` }));
+    const input = h("input", { class: "type-box", type: "text", autocomplete: "off", autocapitalize: "off", autocorrect: "off", spellcheck: "false",
+      enterkeyhint: "done", placeholder: "Type it in Hindi…", "aria-label": "Your Hindi sentence" });
+    const fb = h("div", { class: "pr-fb", hidden: true });
+    const status = h("p", { class: "small muted pr-status" }, "");
+    const mic = SpeechRec && !S.settings.quiet ? h("button", { class: "mic-btn pr-mic", "aria-label": "Say it" }, "🎤") : null;
+    const back = h("button", { class: "link-btn back-link" }, "‹ Stop");
+    back.addEventListener("click", () => { Sound.play("tap"); showModule(R.modId); });
+    function mark(ok) {
+      const w = S.weak[it.key] || (S.weak[it.key] = { m: 0, o: 0, t: 0 });
+      if (ok) w.o++; else w.m++;
+      w.t = Date.now();
+    }
+    function finish(ok, msg) {
+      if (answered) return;
+      answered = true;
+      input.disabled = true;
+      if (mic) mic.disabled = true;
+      Speech.say(it.deva);
+      fb.innerHTML = "";
+      if (ok) {
+        input.classList.add("ok");
+        Sound.play("good");
+        const firstTime = !R.again.has(it.key);
+        if (firstTime) R.right++;
+        mark(true);
+        award(firstTime ? 10 : 4, input);
+        fb.className = "pr-fb ok";
+        fb.append(h("div", { class: "pr-title" }, "✅ " + praise().title), itemAnswer(it));
+      } else {
+        input.classList.add("no");
+        Sound.play("bad");
+        mark(false);
+        if (!R.again.has(it.key)) { R.again.add(it.key); R.missed.push(it); R.queue.splice(Math.min(3, R.queue.length), 0, it); }
+        fb.className = "pr-fb no";
+        fb.append(h("div", { class: "pr-title" }, msg ? "Not quite" : "Here it is"), msg ? h("p", { class: "small", html: msg.replace(/^Not quite\s*[—–-]\s*/i, "").replace(/^./, (c) => c.toUpperCase()) }) : null, itemAnswer(it),
+          h("p", { class: "small muted" }, R.queue.includes(it) ? "It'll come back in a moment." : ""));
+      }
+      R.done += 1;
+      fb.hidden = false;
+      actions([{ label: "Next ›", cls: ok ? "good" : "", id: "pr-next", onClick: () => { Sound.play("tap"); practiceCard(R); } }]);
+      setTimeout(() => { const n = document.getElementById("pr-next"); if (n) n.focus(); }, 50);
+    }
+    function check() {
+      const v = input.value.trim();
+      if (!v || answered) return;
+      const r = it.check(v);
+      finish(r.ok, r.ok ? "" : r.msg);
+    }
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } });
+    input.addEventListener("input", () => { const c = document.getElementById("pr-check"); if (c) c.disabled = !input.value.trim(); });
+    if (mic) mic.addEventListener("click", () => {
+      if (answered) return;
+      let rec;
+      try { rec = new SpeechRec(); } catch (e) { status.textContent = "The mic isn't available — type it instead."; return; }
+      rec.lang = "hi-IN"; rec.interimResults = false; rec.maxAlternatives = 5; rec.hint = it.deva;
+      mic.classList.add("listening");
+      status.textContent = "Listening… 👂";
+      rec.onresult = (e) => {
+        const alts = Array.from(e.results[0] || []).map((a) => a.transcript);
+        if (alts.some((t) => it.check(t).ok)) { status.textContent = ""; return finish(true); }
+        status.innerHTML = `I heard “<b>${esc(alts[0] || "")}</b>” — try again, or type it.`;
+      };
+      rec.onerror = (e) => { status.textContent = e.error === "not-allowed" ? "The mic is off for this app — type it instead." : "I didn't catch that — tap 🎤 again, or type it."; };
+      rec.onend = () => mic.classList.remove("listening");
+      try { rec.start(); } catch (e) { mic.classList.remove("listening"); }
+    });
+    screen(
+      h("div", { class: "pr-top" }, back, h("span", { class: "small muted" }, `${Math.min(R.done + 1, R.total + R.again.size)} / ${R.total + R.again.size}`)),
+      bar,
+      h("div", { class: "prompt-kicker" }, "Say it in Hindi"),
+      h("h2", { class: "prompt" }, "“" + it.en + "”"),
+      it.cue ? h("div", { class: "cue-chip" }, "Hint: " + it.cue) : null,
+      h("div", { class: "pr-row" }, input, mic),
+      status,
+      fb);
+    actions([
+      { label: "Show answer", cls: "ghost", onClick: () => finish(false, "") },
+      { label: "Check", id: "pr-check", disabled: true, onClick: check }
+    ]);
+    if (!("ontouchstart" in window)) input.focus();
+  }
+  function practiceEnd(R) {
+    const m = MODS[R.modId];
+    const perfect = R.right === R.total;
+    screen(
+      h("div", { class: "card module-card", style: "text-align:center" },
+        h("div", { style: "font-size:48px" }, perfect ? "🌟" : R.right >= R.total * 0.7 ? "🎉" : "💪"),
+        h("h2", {}, `${R.right} / ${R.total} right first time`),
+        h("p", { class: "subtitle" }, perfect ? "Perfect round!" : R.missed.length ? "These are the ones to watch:" : "Nice work.")),
+      R.missed.length ? h("div", { class: "card pr-missed" }, R.missed.map((it) => itemAnswer(it))) : null);
+    actions([
+      { label: "Back", cls: "ghost", onClick: () => { Sound.play("tap"); showModule(m.id); } },
+      { label: "Practice again", cls: "good", onClick: () => { Sound.play("tap"); startPractice(m.id); } }
+    ]);
   }
 
   /* ---------------- wiring ---------------- */
@@ -4190,7 +4326,7 @@
     texts.forEach((t) => String(t).split(/\s+/).forEach((w) => w.split("/").forEach((x) => { const c = cleanWord(x); if (c && /[a-z]/.test(c) && !glossOf(x)) miss[c] = (miss[c] || 0) + 1; })));
     return miss;
   }
-  window.Bolo = { testUnlock: (id) => { const m = FILMI.find((x) => x.id === id); unlockCard(m); showFilmi(m, () => showStart(), true); }, badges: () => badgeList(), clip: Clip, glossAudit, glossOf, showFilmi, filmi: () => FILMI, award, startReview, openGift, giftReady, session: () => session, tokenize, diagnose, tokenizeG, checkItem, startStage, showStart, showModule, playModule, mods: MODS, unlockAll: () => { session.unlockAll = true; }, debug: () => dbg, cloud: Cloud, state: () => S, step: () => curStep, mcCorrect: () => (dbg.opts || []).findIndex((o) => o.correct), ctx: () => run && run.ctx };
+  window.Bolo = { testUnlock: (id) => { const m = FILMI.find((x) => x.id === id); unlockCard(m); showFilmi(m, () => showStart(), true); }, badges: () => badgeList(), clip: Clip, glossAudit, glossOf, showFilmi, filmi: () => FILMI, award, startReview, startPractice, openGift, giftReady, session: () => session, tokenize, diagnose, tokenizeG, checkItem, startStage, showStart, showModule, playModule, mods: MODS, unlockAll: () => { session.unlockAll = true; }, debug: () => dbg, cloud: Cloud, state: () => S, step: () => curStep, mcCorrect: () => (dbg.opts || []).findIndex((o) => o.correct), ctx: () => run && run.ctx };
 
   init();
 })();

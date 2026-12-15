@@ -1030,3 +1030,27 @@ body.has-tabs .actionbar { bottom: calc(58px + var(--safe-b)); padding-bottom: 1
 .profile-stats .stat { min-width: 0; padding: 12px 4px; text-align: center; margin: 0; }
 .profile-stats .stat b { font-size: 21px; display: block; }
 .profile-stats .stat span { font-size: 10px; letter-spacing: .02em; line-height: 1.3; display: block; }
+
+/* ---------- Practice drill ---------- */
+.practice-cta { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 14px 16px; border: 0; border-radius: 18px;
+  background: var(--brand); color: #fff; text-align: left; font: inherit; cursor: pointer; box-shadow: 0 5px 0 var(--brand-dk); }
+.practice-cta:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--brand-dk); }
+.practice-cta .pc-ic { font-size: 28px; }
+.practice-cta b { display: block; font-size: 19px; }
+.practice-cta .d { display: block; font-size: 14px; opacity: .9; }
+.practice-cta .chev { margin-left: auto; font-size: 26px; }
+.lessons-card { margin-top: 14px; }
+.lessons-h { margin: 0 0 2px; font-size: 18px; }
+.pr-top { display: flex; justify-content: space-between; align-items: center; }
+.pr-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 6px 0 18px; }
+.pr-bar i { display: block; height: 100%; background: var(--good); border-radius: 99px; transition: width .3s; }
+.pr-row { display: flex; gap: 10px; align-items: center; }
+.pr-row .type-box { flex: 1; min-width: 0; }
+.pr-mic { width: 56px; height: 56px; font-size: 24px; flex: none; }
+.pr-status { min-height: 1.2em; margin: 8px 0 0; }
+.pr-fb { margin-top: 14px; padding: 14px 16px; border-radius: 16px; }
+.pr-fb.ok { background: var(--good-lt); }
+.pr-fb.no { background: var(--card); box-shadow: 0 0 0 2px var(--oops) inset; }
+.pr-fb .pr-title { font-weight: 800; font-size: 18px; margin-bottom: 6px; }
+.pr-fb .answer, .pr-missed .answer { font-family: var(--font-fun); font-weight: 700; font-size: 19px; margin-top: 6px; }
+.pr-missed .answer + .answer { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
