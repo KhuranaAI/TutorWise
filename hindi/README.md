@@ -37,6 +37,9 @@ closed): press and hold the “Namaste” greeting on the home screen for 3 seco
 | --- | --- | --- |
 | 1 | Main, Aap & the 3 H Words *(from her Hindi class)* | Main Anissa hoon · Aap Canada mei hain · Main Toronto mei rehti hoon · Mumma kahan hain? · Remote kahan hai? |
 | 2 | Voh, Kaam aur Acha *(her Nov 9 class)* | Voh Jack hai · Voh court mei kaam karti hai · Papa ache hain · Aap kahan kaam karte hain? |
+| 3 | Jaa Rahi Hoon — Going *(Dec 1 class)* | Main office jaa rahi hoon · Jack bahar jaa raha hai · Hum ghar jaa rahe hain · Aap kahan jaa rahe hain? |
+| 4 | Aa Rahi Hoon — Coming *(Dec 4 class)* | Main ghar aa rahi hoon · Haan, main panch minute mei aa rahi hoon · numbers 1–10 · Main gaadi mei hoon |
+| 5 | Subah, Shaam aur Nahi *(Dec 15 class)* | subah / dopahar / shaam / raat · Main kal office nahi jaa rahi hoon · Main nau baje se panch baje tak kaam karti hoon |
 | 3 | What Am I Doing? | Main kha rahi hoon — 8 everyday verbs |
 | 4 | Chai, TV aur Kaam | Main chai pee rahi hoon · when to use **kar** · Main shopping kar rahi hoon |
 | 5 | Namaste! Kaise Hain? | Namaste Aunty ji · Main theek / khush / busy hoon · Main thak gayi hoon · Aur aap? |

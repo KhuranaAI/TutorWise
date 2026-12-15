@@ -30,6 +30,42 @@
     kar: ["kar", "कर", "do", "verb", ["karr", "kr"]],
     bana: ["bana", "बना", "make", "verb", ["banaa", "bna"]],
     ho: ["ho", "हो", "are (with tum)", "aux", []],
+    // Dec classes: going / coming, numbers, times of day, not, from … till
+    hum: ["hum", "हम", "we", "subject", ["ham", "humm"]],
+    india: ["India", "इंडिया", "India", "thing", ["indya", "bharat"]],
+    mall: ["mall", "मॉल", "mall", "thing", ["mal"]],
+    supermarket: ["supermarket", "सुपरमार्केट", "supermarket", "thing", ["super market", "supermarkit"]],
+    cinema: ["cinema", "सिनेमा", "cinema", "thing", ["sinema", "movies"]],
+    hall: ["hall", "हॉल", "hall", "thing", ["hal"]],
+    library: ["library", "लाइब्रेरी", "library", "thing", ["libary", "librery"]],
+    mandir: ["mandir", "मंदिर", "temple", "thing", ["mandeer", "temple"]],
+    online: ["online", "ऑनलाइन", "online", "other", ["onlain"]],
+    gaadi: ["gaadi", "गाड़ी", "car", "thing", ["gadi", "gaari", "gari", "gaddi"]],
+    car: ["car", "कार", "car", "thing", ["kar"]],
+    minute: ["minute", "मिनट", "minute(s)", "thing", ["min", "mins", "minit", "minut", "minutes", "minat"]],
+    january: ["January", "जनवरी", "January", "other", ["janvari", "janwari"]],
+    december: ["December", "दिसंबर", "December", "other", ["disambar", "dicember"]],
+    priya: ["Priya", "प्रिया", "Priya", "person", ["pria", "preeya"]],
+    siya: ["Siya", "सिया", "Siya", "person", ["sia"]],
+    ek: ["ek", "एक", "one (1)", "other", ["ik"]],
+    do: ["do", "दो", "two (2)", "other", ["doh"]],
+    teen: ["teen", "तीन", "three (3)", "other", ["tin", "tiin"]],
+    char: ["char", "चार", "four (4)", "other", ["chaar"]],
+    panch: ["panch", "पाँच", "five (5)", "other", ["paanch", "panj", "paach", "pach"]],
+    che: ["che", "छह", "six (6)", "other", ["chhe", "chah", "cheh", "chhah"]],
+    saat: ["saat", "सात", "seven (7)", "other", ["sat"]],
+    aath: ["aath", "आठ", "eight (8)", "other", ["ath", "aat"]],
+    nau: ["nau", "नौ", "nine (9)", "other", ["no", "now"]],
+    das: ["das", "दस", "ten (10)", "other", ["dus", "dass"]],
+    subah: ["subah", "सुबह", "morning", "other", ["subeh", "subha", "subhe", "subh"]],
+    dopahar: ["dopahar", "दोपहर", "afternoon", "other", ["dupahar", "dopaher", "dupaher", "dophar", "duphar"]],
+    shaam: ["shaam", "शाम", "evening", "other", ["sham", "shyam"]],
+    raat: ["raat", "रात", "night", "other", ["rat", "rath"]],
+    baje: ["baje", "बजे", "o'clock", "other", ["bajey", "baaje"]],
+    se: ["se", "से", "from", "other", ["sey"]],
+    tak: ["tak", "तक", "till / until", "other", ["tk", "takk"]],
+    jaldi: ["jaldi", "जल्दी", "quickly / soon", "other", ["jldi", "jaldee", "jaldy"]],
+    ko: ["ko", "को", "at / to (raat ko = at night)", "other", ["koh"]],
     tum: ["tum", "तुम", "you (casual — him, friends)", "subject", ["tumm"]],
     tumhe: ["tumhe", "तुम्हें", "you (casual)", "subject", ["tumhein", "tumhen", "tumhain", "tumhe"]],
     gaye: ["gaye", "गए", "got / became (him · respect)", "aux", ["gae", "gaey", "gye"]],
@@ -39,7 +75,7 @@
     piyoge: ["piyoge", "पियोगे", "will drink (asking him)", "verb", ["pioge", "piyogey", "peeyoge"]],
     piyogi: ["piyogi", "पियोगी", "will drink (asking a woman)", "verb", ["piogi", "peeyogi"]],
     miss: ["miss", "मिस", "miss (Hinglish)", "verb", ["mis"]],
-    ja: ["ja", "जा", "go", "verb", ["jaa"]],
+    ja: ["jaa", "जा", "go", "verb", ["ja", "jaa", "jaaa"]],
     aa: ["aa", "आ", "come", "verb", ["aaa"]],
     thak: ["thak", "थक", "tire", "verb", ["thakk"]],
     bhar: ["bhar", "भर", "fill", "verb", ["bharr"]],
@@ -101,7 +137,7 @@
     kaisi: ["kaisi", "कैसी", "how (to a woman)", "other", ["kesi", "kaisee", "kaisy"]],
     kaisa: ["kaisa", "कैसा", "how", "other", ["kesa", "kaisaa"]],
     haan: ["haan", "हाँ", "yes", "other", ["ha", "han", "haa"]],
-    nahin: ["nahin", "नहीं", "no", "other", ["nahi", "nai", "nhi", "nahee", "nahii"]],
+    nahin: ["nahi", "नहीं", "no / not", "other", ["nahin", "nahi", "nai", "nhi", "nahee", "nahii"]],
     sab: ["sab", "सब", "everything", "other", ["sabb", "sub"]],
     abhi: ["abhi", "अभी", "now", "other", ["abi", "abhii", "abhee"]],
     please: ["please", "प्लीज़", "please", "other", ["plz", "pls", "plis"]],
@@ -427,6 +463,317 @@
         { type: "papa_ache", goal: "Say Dad is good." },
         { them: "Bahut accha! 😊", dv: "बहुत अच्छा!", en: "Very good!" },
         { pick: [{ text: "Bye Aunty ji! 👋", ok: true }] }
+      ]
+    }
+  };
+
+
+  /* ===================== CLASS 3 (Dec 1): Jaa Rahi Hoon — Going =====================
+     Present continuous with jaa (go): raha (a man / a thing) · rahi (a woman — her) · rahe (aap, we,
+     they, Papa, Mumma — respect / plural). The place comes before the verb, with no “to”. */
+  const RAHA_RAHI = [
+    ["rahi", "raha", "For a man or boy (Jack, voh = he) it's <b>raha</b>."],
+    ["raha", "rahi", "For a woman or girl (you, Priya, voh = she) it's <b>rahi</b>."],
+    ["raha", "rahe", "For aap, hum, Papa, Mumma or more than one person it's <b>rahe</b>."],
+    ["rahi", "rahe", "For aap, hum, Papa, Mumma or more than one person it's <b>rahe</b>."],
+    ["rahe", "raha", "For one man or boy it's <b>raha</b>."], ["rahe", "rahi", "For one woman or girl — like you — it's <b>rahi</b>."],
+    ["hai", "hain", "With aap, hum, voh (they) and Papa / Mumma it's <b>hain</b>."], ["hain", "hai", "For one person (he / she) it's <b>hai</b>."],
+    ["hoon", "hai", "<b>hoon</b> is only for Main."], ["hai", "hoon", "With <b>Main</b> it's <b>hoon</b>."], ["hain", "hoon", "With <b>Main</b> it's <b>hoon</b>."],
+    ["aa", "ja", "<b>aa</b> = come. Go = <b>jaa</b>."], ["ja", "aa", "<b>jaa</b> = go. Come = <b>aa</b>."]
+  ];
+  const classMod3 = {
+    id: "class3", icon: "🚶🏽‍♀️", title: "Jaa Rahi Hoon — Going", tagline: "From your Dec 1 class: who's going where — raha, rahi, rahe", minutes: "15–20",
+    stages: ["learn", "words", "quiz", "build", "transform", "chat", "challenge"],
+    stageInfo: {
+      learn: { desc: "jaa = go · raha / rahi / rahe · Main … jaa rahi hoon." },
+      words: { title: "Words from Class", desc: "jaa, raha / rahi / rahe, hum, aaj, places" },
+      quiz: { icon: "⚖️", title: "Raha, Rahi or Rahe?", desc: "Pick the ending for who's going." },
+      chat: { title: "Chat with Aunty", desc: "Aunty asks where everyone is going today." }
+    },
+    formula: [["Who", "subject"], ["(place)", "thing"], ["jaa", "verb"], ["raha / rahi / rahe", "aux"], ["hai / hoon / hain", "aux"]],
+    formulaText: "Who + place + jaa + raha / rahi / rahe + hai / hoon / hain",
+    mistakes: [NOT_TUM],
+    confusions: RAHA_RAHI,
+    cards: [
+      { id: "ja", roman: "jaa", deva: "जा", en: "go", emoji: "🚶🏽‍♀️", sounds: "JAA" },
+      { id: "raha", roman: "raha", deva: "रहा", en: "…-ing (a man)", emoji: "👨🏽", sounds: "ruh-HAA" },
+      { id: "rahi", roman: "rahi", deva: "रही", en: "…-ing (a woman — you)", emoji: "👩🏽", sounds: "ruh-HEE" },
+      { id: "rahe", roman: "rahe", deva: "रहे", en: "…-ing (aap · we · respect)", emoji: "🫶🏽", sounds: "ruh-HAY" },
+      { id: "hum", roman: "hum", deva: "हम", en: "we", emoji: "👨‍👩‍👧", sounds: "like “hum” a tune" },
+      { id: "aaj", roman: "aaj", deva: "आज", en: "today", emoji: "📅", sounds: "AAJ" },
+      { id: "bahar", roman: "bahar", deva: "बाहर", en: "outside", emoji: "🌳", sounds: "BAA-har" },
+      { id: "mandir", roman: "mandir", deva: "मंदिर", en: "temple", emoji: "🛕", sounds: "MUN-dir" }
+    ],
+    lesson: [
+      { kind: "tip", kicker: "From your Dec 1 class", title: "Going = jaa + raha / rahi / rahe",
+        html: "Your teacher's rule: <b>-ing</b> (happening right now) = <b>raha / rahi / rahe</b>.<ul><li><b>raha</b> — a man or boy (ladka)</li><li><b>rahi</b> — a woman or girl (ladki) — that's you!</li><li><b>rahe</b> — aap, hum (we), voh (they), Papa, Mumma — respect or more than one</li></ul><b>jaa</b> = go, so <b>going</b> = jaa raha / jaa rahi / jaa rahe." },
+      { kind: "explain", kicker: "I am going", title: "Tap each block to see what it means",
+        blocks: [[["main"], "I"], [["school"], "school"], [["ja"], "go"], [["rahi"], "…-ing (you)"], [["hoon"], "am"]],
+        roman: "Main school jaa rahi hoon.", deva: "मैं स्कूल जा रही हूँ।", en: "I am going to school.", emoji: "🏫",
+        note: "No word for “to” — the place just comes before <b>jaa</b>." },
+      { kind: "swap", kicker: "Where am I going?", title: "Tap each one", options: ["main_school_jaa", "main_bahar_jaa", "main_ghar_jaa", "main_office_jaa"],
+        note: "Only the place changes. <b>jaa rahi hoon</b> stays." },
+      { kind: "tip", kicker: "Who's going?", title: "The ending follows the person",
+        html: "<ul><li>Jack / voh (he) → jaa <b>raha hai</b></li><li>Priya / voh (she) → jaa <b>rahi hai</b></li><li>Aap / hum / Papa / Mumma → jaa <b>rahe hain</b></li></ul>",
+        examples: ["jack_bahar", "priya_office", "hum_ghar", "papa_ghar"] },
+      { kind: "explain", kicker: "Asking where", title: "Aap kahan jaa rahe hain?",
+        blocks: [[["aap"], "you (respect)"], [["kahan"], "where"], [["ja"], "go"], [["rahe"], "…-ing"], [["hain"], "are"]],
+        roman: "Aap kahan jaa rahe hain?", deva: "आप कहाँ जा रहे हैं?", en: "Where are you going?", emoji: "❓",
+        note: "With <b>aap</b> it's always <b>rahe hain</b>." },
+      { kind: "tip", kicker: "Today", title: "aaj — at the start or after the person",
+        html: "Both are right: <b>Aaj</b> Jack school jaa raha hai · Jack <b>aaj</b> school jaa raha hai. Months work the same way: <b>January mei</b> = in January.",
+        examples: ["aaj_jack_school", "main_aaj_gym", "voh_jan_india"] },
+      { kind: "quiz", q: { prompt: "Jack is going outside:", options: ["Jack bahar jaa raha hai.", "Jack bahar jaa rahi hai.", "Jack bahar jaa rahe hain."], answer: 0,
+        whys: ["", "Jack is a man → <b>raha</b>.", "One person → <b>raha hai</b>."] } },
+      { kind: "order", item: "main_office_jaa", chunks: [["main"], ["office"], ["ja"], ["rahi"], ["hoon"]] }
+    ],
+    items: [
+      { id: "main_jaa", en: "I am going.", roman: "Main jaa rahi hoon.", deva: "मैं जा रही हूँ।", tokens: ["main", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going 🚶🏽‍♀️", chip: "🚶🏽‍♀️ going" },
+      { id: "main_school_jaa", en: "I am going to school.", roman: "Main school jaa rahi hoon.", deva: "मैं स्कूल जा रही हूँ।", tokens: ["main", "school", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going · 🏫 school", chip: "🏫 school" },
+      { id: "main_bahar_jaa", en: "I am going outside.", roman: "Main bahar jaa rahi hoon.", deva: "मैं बाहर जा रही हूँ।", tokens: ["main", "bahar", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going · 🌳 outside", chip: "🌳 outside", ask: { hi: "Aap kahan jaa rahe hain?", dv: "आप कहाँ जा रहे हैं?", en: "Where are you going?" } },
+      { id: "main_ghar_jaa", en: "I am going home.", roman: "Main ghar jaa rahi hoon.", deva: "मैं घर जा रही हूँ।", tokens: ["main", "ghar", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going · 🏠 home", chip: "🏠 home" },
+      { id: "main_office_jaa", en: "I am going to the office.", roman: "Main office jaa rahi hoon.", deva: "मैं ऑफिस जा रही हूँ।", tokens: ["main", "office", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going · 🏢 office", chip: "🏢 office", ask: { hi: "Aap aaj kahan jaa rahe hain?", dv: "आप आज कहाँ जा रहे हैं?", en: "Where are you going today?" } },
+      { id: "jack_bahar", en: "Jack is going outside.", roman: "Jack bahar jaa raha hai.", deva: "जैक बाहर जा रहा है।", tokens: ["jack", "bahar", "ja", "raha", "hai"], cue: "👨🏽 Jack · going · 🌳 outside", ask: { hi: "Jack kahan jaa raha hai?", dv: "जैक कहाँ जा रहा है?", en: "Where is Jack going?" } },
+      { id: "voh_mall_m", en: "He is going to the mall.", roman: "Voh mall jaa raha hai.", deva: "वह मॉल जा रहा है।", tokens: ["voh", "mall", "ja", "raha", "hai"], cue: "👨🏽 He · going · 🛍️ mall" },
+      { id: "voh_bahar_f", en: "She is going outside.", roman: "Voh bahar jaa rahi hai.", deva: "वह बाहर जा रही है।", tokens: ["voh", "bahar", "ja", "rahi", "hai"], cue: "👩🏽 She · going · 🌳 outside" },
+      { id: "voh_ghar_f", en: "She is going home.", roman: "Voh ghar jaa rahi hai.", deva: "वह घर जा रही है।", tokens: ["voh", "ghar", "ja", "rahi", "hai"], cue: "👩🏽 She · going · 🏠 home" },
+      { id: "jill_school", en: "Jill is going to school.", roman: "Jill school jaa rahi hai.", deva: "जिल स्कूल जा रही है।", tokens: ["jill", "school", "ja", "rahi", "hai"], cue: "👩🏼 Jill · going · 🏫 school" },
+      { id: "priya_office", en: "Priya is going to the office.", roman: "Priya office jaa rahi hai.", deva: "प्रिया ऑफिस जा रही है।", tokens: ["priya", "office", "ja", "rahi", "hai"], cue: "👩🏽 Priya · going · 🏢 office", ask: { hi: "Priya kahan jaa rahi hai?", dv: "प्रिया कहाँ जा रही है?", en: "Where is Priya going?" } },
+      { id: "aap_kahan", en: "Where are you going?", roman: "Aap kahan jaa rahe hain?", deva: "आप कहाँ जा रहे हैं?", tokens: ["aap", "kahan", "ja", "rahe", "hain"], cue: "❓ Ask Aunty: where · going" },
+      { id: "hum_ghar", en: "We are going home.", roman: "Hum ghar jaa rahe hain.", deva: "हम घर जा रहे हैं।", tokens: ["hum", "ghar", "ja", "rahe", "hain"], cue: "👨‍👩‍👧 We · going · 🏠 home" },
+      { id: "priya_riya_mall", en: "Priya and Riya are going to the mall.", roman: "Priya aur Riya mall jaa rahe hain.", deva: "प्रिया और रिया मॉल जा रहे हैं।", tokens: ["priya", "aur", "riya", "mall", "ja", "rahe", "hain"], cue: "👩🏽 Priya ➕ 👩🏽 Riya · going · 🛍️ mall" },
+      { id: "jack_india", en: "Jack is going to India.", roman: "Jack India jaa raha hai.", deva: "जैक इंडिया जा रहा है।", tokens: ["jack", "india", "ja", "raha", "hai"], cue: "👨🏽 Jack · going · 🇮🇳 India" },
+      { id: "papa_ghar", en: "Dad is going home.", roman: "Papa ghar jaa rahe hain.", deva: "पापा घर जा रहे हैं।", tokens: ["papa", "ghar", "ja", "rahe", "hain"], cue: "👨🏽 Papa · going · 🏠 home", ask: { hi: "Papa kahan jaa rahe hain?", dv: "पापा कहाँ जा रहे हैं?", en: "Where is Dad going?" } },
+      { id: "mumma_market", en: "Mom is going to the supermarket.", roman: "Mumma supermarket jaa rahe hain.", deva: "मम्मा सुपरमार्केट जा रहे हैं।", tokens: ["mumma", "supermarket", "ja", "rahe", "hain"], alts: [["mumma", "supermarket", "ja", "rahi", "hain"], ["mumma", "market", "ja", "rahe", "hain"]], cue: "👩🏽 Mumma · going · 🛒 supermarket" },
+      { id: "aaj_voh_bahar", en: "They are going outside today.", roman: "Aaj voh bahar jaa rahe hain.", deva: "आज वह बाहर जा रहे हैं।", tokens: ["aaj", "voh", "bahar", "ja", "rahe", "hain"], alts: [["voh", "aaj", "bahar", "ja", "rahe", "hain"]], cue: "📅 Today · 👥 they · going · 🌳 outside" },
+      { id: "voh_jan_india", en: "They are going to India in January.", roman: "Voh January mei India jaa rahe hain.", deva: "वह जनवरी में इंडिया जा रहे हैं।", tokens: ["voh", "january", "mei", "india", "ja", "rahe", "hain"], cue: "👥 They · in January · going · 🇮🇳 India" },
+      { id: "aaj_jack_school", en: "Jack is going to school today.", roman: "Aaj Jack school jaa raha hai.", deva: "आज जैक स्कूल जा रहा है।", tokens: ["aaj", "jack", "school", "ja", "raha", "hai"], alts: [["jack", "aaj", "school", "ja", "raha", "hai"]], cue: "📅 Today · 👨🏽 Jack · going · 🏫 school" },
+      { id: "main_aaj_gym", en: "I am going to the gym today.", roman: "Main aaj gym jaa rahi hoon.", deva: "मैं आज जिम जा रही हूँ।", tokens: ["main", "aaj", "gym", "ja", "rahi", "hoon"], alts: [["aaj", "main", "gym", "ja", "rahi", "hoon"]], cue: "🙋🏽‍♀️ I · today · going · 🏋🏽‍♀️ gym", ask: { hi: "Aap aaj kya kar rahe hain?", dv: "आप आज क्या कर रहे हैं?", en: "What are you doing today?" } },
+      { id: "hum_cinema", en: "We are going to the cinema today.", roman: "Hum aaj cinema hall jaa rahe hain.", deva: "हम आज सिनेमा हॉल जा रहे हैं।", tokens: ["hum", "aaj", "cinema", "hall", "ja", "rahe", "hain"], alts: [["hum", "aaj", "cinema", "ja", "rahe", "hain"], ["aaj", "hum", "cinema", "hall", "ja", "rahe", "hain"]], cue: "👨‍👩‍👧 We · today · going · 🎬 cinema" },
+      { id: "voh_kahan_m", en: "Where is he going today?", roman: "Voh aaj kahan jaa raha hai?", deva: "वह आज कहाँ जा रहा है?", tokens: ["voh", "aaj", "kahan", "ja", "raha", "hai"], cue: "❓ he · today · where · going" },
+      { id: "aap_bahar_q", en: "Are you going outside?", roman: "Aap bahar jaa rahe hain?", deva: "आप बाहर जा रहे हैं?", tokens: ["aap", "bahar", "ja", "rahe", "hain"], cue: "❓ Ask Aunty: going · 🌳 outside?" },
+      { id: "aap_ghar_q", en: "Are you going home?", roman: "Aap ghar jaa rahe hain?", deva: "आप घर जा रहे हैं?", tokens: ["aap", "ghar", "ja", "rahe", "hain"], cue: "❓ Ask Aunty: going · 🏠 home?" },
+      { id: "main_mandir", en: "I am going to the temple.", roman: "Main mandir jaa rahi hoon.", deva: "मैं मंदिर जा रही हूँ।", tokens: ["main", "mandir", "ja", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · going · 🛕 temple" }
+    ],
+    quiz: [
+      { prompt: "I am going home:", options: ["Main ghar jaa rahi hoon.", "Main ghar jaa raha hoon.", "Main ghar jaa rahi hai."], answer: 0, whys: ["", "<b>raha</b> is for a man — you're a woman → <b>rahi</b>.", "With Main it's <b>hoon</b>."] },
+      { prompt: "Priya is going to the office: “Priya office jaa ___ hai.”", options: ["rahi", "raha", "rahe"], answer: 0, whys: ["", "Priya is a woman → <b>rahi</b>.", "<b>rahe</b> is for aap / more than one."] },
+      { prompt: "We are going home:", options: ["Hum ghar jaa rahe hain.", "Hum ghar jaa raha hai.", "Hum ghar jaa rahi hoon."], answer: 0, whys: ["", "<b>Hum</b> (we) → <b>rahe hain</b>.", "That's for Main (I)."] },
+      { prompt: "Dad is going home:", options: ["Papa ghar jaa rahe hain.", "Papa ghar jaa raha hai.", "Papa ghar aa rahe hain."], answer: 0, whys: ["", "For Papa, use respect → <b>rahe hain</b>.", "<b>aa</b> = come. Going = <b>jaa</b>."] },
+      { prompt: "Where are you going? (to Aunty)", options: ["Aap kahan jaa rahe hain?", "Aap kahan jaa rahi hoon?", "Aap kaise jaa rahe hain?"], answer: 0, whys: ["", "With <b>aap</b> it's <b>rahe hain</b>.", "<b>kaise</b> = how. Where = <b>kahan</b>."] },
+      { prompt: "What does hum mean?", hi: "hum", options: ["we", "he", "you"], answer: 0, whys: ["", "He / she = <b>voh</b>.", "You (respect) = <b>aap</b>."] },
+      { prompt: "Jack is going to school today:", options: ["Aaj Jack school jaa raha hai.", "Aaj Jack school jaa rahi hai.", "Jack school aaj raha jaa hai."], answer: 0, whys: ["", "Jack is a man → <b>raha</b>.", "Order: <b>jaa raha hai</b> at the end."] }
+    ],
+    transforms: [["main_school_jaa", "main_office_jaa"], ["jack_bahar", "jill_school"], ["voh_mall_m", "voh_bahar_f"], ["main_ghar_jaa", "hum_ghar"], ["papa_ghar", "mumma_market"], ["aap_bahar_q", "aap_ghar_q"]],
+    buildItems: ["main_school_jaa", "main_bahar_jaa", "jack_bahar", "priya_office", "aap_kahan", "hum_ghar", "papa_ghar", "aaj_jack_school", "main_aaj_gym", "voh_jan_india"],
+    chat: {
+      who: "aunty",
+      lines: [
+        { them: "Namaste Anissa! Aap kahan jaa rahe hain?", dv: "नमस्ते अनीसा! आप कहाँ जा रहे हैं?", en: "Hello Anissa! Where are you going?" },
+        { type: "main_office_jaa", goal: "Tell her you're going to the office." },
+        { them: "Accha! Aur Jack?", dv: "अच्छा! और जैक?", en: "Nice! And Jack?" },
+        { pick: [{ text: "Voh mall jaa raha hai.", ok: true }, { text: "Voh mall jaa rahi hai.", why: "Jack is a man → <b>raha</b>." }, { text: "Voh mall jaa raha hoon.", why: "With voh it's <b>hai</b>." }] },
+        { them: "Aur Papa kahan jaa rahe hain?", dv: "और पापा कहाँ जा रहे हैं?", en: "And where is Dad going?" },
+        { type: "papa_ghar", goal: "Say Dad is going home." },
+        { them: "Aur aap aaj shaam ko kya kar rahe hain?", dv: "और आप आज शाम को क्या कर रहे हैं?", en: "And what are you doing this evening?" },
+        { type: "hum_cinema", goal: "Say you (we) are going to the cinema today." },
+        { them: "Wah! Enjoy karo! 😊", dv: "वाह! एंजॉय करो!", en: "Wow! Enjoy!" },
+        { pick: [{ text: "Shukriya Aunty ji! 👋", ok: true }] }
+      ]
+    }
+  };
+
+  /* ===================== CLASS 4 (Dec 4): Aa Rahi Hoon — Coming =====================
+     aa (come) with raha / rahi / rahe · numbers 1–10 · “in 5 minutes” = panch minute mei · gaadi · online. */
+  const classMod4 = {
+    id: "class4", icon: "🏃🏽‍♀️", title: "Aa Rahi Hoon — Coming", tagline: "From your Dec 4 class: who's coming, and in how many minutes", minutes: "15–20",
+    stages: ["learn", "words", "quiz", "build", "transform", "chat", "challenge"],
+    stageInfo: {
+      learn: { desc: "aa = come · numbers 1–10 · in 5 minutes = panch minute mei." },
+      words: { title: "Words from Class", desc: "aa, numbers 1–10, minute, gaadi, online" },
+      quiz: { icon: "🔢", title: "Coming & Numbers", desc: "aa or jaa? raha, rahi or rahe? How many minutes?" },
+      chat: { title: "Texting Aunty", desc: "Aunty asks if you're coming — and when." }
+    },
+    formula: [["Who", "subject"], ["(5) minute mei", "other"], ["(place)", "thing"], ["aa", "verb"], ["raha / rahi / rahe", "aux"], ["hai / hoon / hain", "aux"]],
+    formulaText: "Who + (panch minute mei) + place + aa + rahi + hoon",
+    mistakes: [NOT_TUM],
+    confusions: RAHA_RAHI.concat([["panch", "das", "<b>das</b> = 10. <b>panch</b> = 5."], ["das", "panch", "<b>panch</b> = 5. <b>das</b> = 10."], ["do", "das", "<b>do</b> = 2, <b>das</b> = 10."]]),
+    cards: [
+      { id: "aa", roman: "aa", deva: "आ", en: "come", emoji: "🏃🏽‍♀️", sounds: "AA" },
+      { id: "ek", roman: "ek", deva: "एक", en: "1", emoji: "1️⃣", sounds: "AKE" },
+      { id: "do", roman: "do", deva: "दो", en: "2", emoji: "2️⃣", sounds: "DOH" },
+      { id: "teen", roman: "teen", deva: "तीन", en: "3", emoji: "3️⃣", sounds: "TEEN" },
+      { id: "char", roman: "char", deva: "चार", en: "4", emoji: "4️⃣", sounds: "CHAAR" },
+      { id: "panch", roman: "panch", deva: "पाँच", en: "5", emoji: "5️⃣", sounds: "PAANCH (a little nasal)" },
+      { id: "che", roman: "che", deva: "छह", en: "6", emoji: "6️⃣", sounds: "CHHEH" },
+      { id: "saat", roman: "saat", deva: "सात", en: "7", emoji: "7️⃣", sounds: "SAAT" },
+      { id: "aath", roman: "aath", deva: "आठ", en: "8", emoji: "8️⃣", sounds: "AATH" },
+      { id: "nau", roman: "nau", deva: "नौ", en: "9", emoji: "9️⃣", sounds: "NOW" },
+      { id: "das", roman: "das", deva: "दस", en: "10", emoji: "🔟", sounds: "DUS" },
+      { id: "minute", roman: "minute", deva: "मिनट", en: "minute(s)", emoji: "⏱️", sounds: "MIN-ut" },
+      { id: "gaadi", roman: "gaadi", deva: "गाड़ी", en: "car (gaadi is feminine)", emoji: "🚗", sounds: "GAA-ree (soft rolled d)" }
+    ],
+    lesson: [
+      { kind: "tip", kicker: "From your Dec 4 class", title: "Coming = aa + raha / rahi / rahe",
+        html: "Same pattern as going — just swap <b>jaa</b> for <b>aa</b>:<ul><li>Main ghar <b>jaa</b> rahi hoon — I'm going home</li><li>Main ghar <b>aa</b> rahi hoon — I'm coming home</li></ul>" },
+      { kind: "explain", kicker: "I'm coming home", title: "Tap each block to see what it means",
+        blocks: [[["main"], "I"], [["ghar"], "home"], [["aa"], "come"], [["rahi"], "…-ing (you)"], [["hoon"], "am"]],
+        roman: "Main ghar aa rahi hoon.", deva: "मैं घर आ रही हूँ।", en: "I am coming home.", emoji: "🏠" },
+      { kind: "swap", kicker: "Going or coming?", title: "Tap each one", options: ["main_aa", "main_ghar_aa", "main_online", "jack_ghar_aa"],
+        note: "<b>aa</b> = come. The ending still follows the person: Jack → <b>raha</b>, you → <b>rahi</b>." },
+      { kind: "tip", kicker: "Numbers", title: "ek to das",
+        html: "1 ek · 2 do · 3 teen · 4 char · 5 panch · 6 che · 7 saat · 8 aath · 9 nau · 10 das" },
+      { kind: "explain", kicker: "In 5 minutes", title: "panch minute mei",
+        blocks: [[["haan"], "yes"], [["main"], "I"], [["panch", "minute", "mei"], "in 5 minutes"], [["aa"], "come"], [["rahi"], "…-ing"], [["hoon"], "am"]],
+        roman: "Haan, main panch minute mei aa rahi hoon.", deva: "हाँ, मैं पाँच मिनट में आ रही हूँ।", en: "Yes, I'm coming in 5 minutes.", emoji: "⏱️",
+        note: "“In 5 minutes” = <b>panch minute mei</b> — number + minute + mei, before the verb." },
+      { kind: "tip", kicker: "Your sentences in class", title: "Anissa's own sentences ✨",
+        html: "You made these in class — they're in this module:<ul><li>Aaj aap ghar aa rahe hain?</li><li>Main panch minute mei bahar aa rahi hoon.</li><li>Main jaldi bahar aa rahi hoon.</li></ul>",
+        examples: ["aaj_aap_ghar_q", "main_5min_bahar", "main_jaldi"] },
+      { kind: "quiz", q: { prompt: "Jack is coming home in 10 minutes:", options: ["Jack das minute mei ghar aa raha hai.", "Jack das minute mei ghar aa rahi hai.", "Jack panch minute mei ghar aa raha hai."], answer: 0,
+        whys: ["", "Jack is a man → <b>raha</b>.", "<b>panch</b> = 5. Ten = <b>das</b>."] } },
+      { kind: "order", item: "haan_5min", chunks: [["haan"], ["main"], ["panch"], ["minute"], ["mei"], ["aa"], ["rahi"], ["hoon"]] }
+    ],
+    items: [
+      { id: "main_aa", en: "I am coming.", roman: "Main aa rahi hoon.", deva: "मैं आ रही हूँ।", tokens: ["main", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · coming 🏃🏽‍♀️", chip: "🏃🏽‍♀️ coming", ask: { hi: "Aap aa rahe hain?", dv: "आप आ रहे हैं?", en: "Are you coming?" } },
+      { id: "main_online", en: "I am coming online.", roman: "Main online aa rahi hoon.", deva: "मैं ऑनलाइन आ रही हूँ।", tokens: ["main", "online", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · coming · 💻 online", chip: "💻 online" },
+      { id: "main_ghar_aa", en: "I am coming home.", roman: "Main ghar aa rahi hoon.", deva: "मैं घर आ रही हूँ।", tokens: ["main", "ghar", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · coming · 🏠 home", chip: "🏠 home" },
+      { id: "main_car", en: "I am in the car.", roman: "Main gaadi mei hoon.", deva: "मैं गाड़ी में हूँ।", tokens: ["main", "gaadi", "mei", "hoon"], alts: [["main", "car", "mei", "hoon"]], cue: "🙋🏽‍♀️ I · in · 🚗 car", ask: { hi: "Aap kahan hain?", dv: "आप कहाँ हैं?", en: "Where are you?" } },
+      { id: "car_ghar_aa", en: "I am in the car and I am coming home.", roman: "Main gaadi mei hoon aur main ghar aa rahi hoon.", deva: "मैं गाड़ी में हूँ और मैं घर आ रही हूँ।", tokens: ["main", "gaadi", "mei", "hoon", "aur", "main", "ghar", "aa", "rahi", "hoon"], alts: [["main", "car", "mei", "hoon", "aur", "main", "ghar", "aa", "rahi", "hoon"]], cue: "🙋🏽‍♀️ in 🚗 car ➕ coming · 🏠 home" },
+      { id: "jack_ghar_aa", en: "Jack is coming home.", roman: "Jack ghar aa raha hai.", deva: "जैक घर आ रहा है।", tokens: ["jack", "ghar", "aa", "raha", "hai"], cue: "👨🏽 Jack · coming · 🏠 home" },
+      { id: "priya_office_aa", en: "Priya is coming to the office.", roman: "Priya office aa rahi hai.", deva: "प्रिया ऑफिस आ रही है।", tokens: ["priya", "office", "aa", "rahi", "hai"], cue: "👩🏽 Priya · coming · 🏢 office" },
+      { id: "aap_aa_q", en: "Are you coming?", roman: "Aap aa rahe hain?", deva: "आप आ रहे हैं?", tokens: ["aap", "aa", "rahe", "hain"], cue: "❓ Ask Aunty: coming?" },
+      { id: "haan_5min", en: "Yes, I'm coming in 5 minutes.", roman: "Haan, main panch minute mei aa rahi hoon.", deva: "हाँ, मैं पाँच मिनट में आ रही हूँ।", tokens: ["haan", "main", "panch", "minute", "mei", "aa", "rahi", "hoon"], alts: [["main", "panch", "minute", "mei", "aa", "rahi", "hoon"]], cue: "👍🏽 yes · 🙋🏽‍♀️ coming · ⏱️ 5 minutes", ask: { hi: "Aap aa rahe hain?", dv: "आप आ रहे हैं?", en: "Are you coming?" } },
+      { id: "jack_10min", en: "Jack is coming home in 10 minutes.", roman: "Jack das minute mei ghar aa raha hai.", deva: "जैक दस मिनट में घर आ रहा है।", tokens: ["jack", "das", "minute", "mei", "ghar", "aa", "raha", "hai"], cue: "👨🏽 Jack · ⏱️ 10 min · coming · 🏠" },
+      { id: "riya_siya_online", en: "Riya and Siya are coming online in 5 minutes.", roman: "Riya aur Siya panch minute mei online aa rahe hain.", deva: "रिया और सिया पाँच मिनट में ऑनलाइन आ रहे हैं।", tokens: ["riya", "aur", "siya", "panch", "minute", "mei", "online", "aa", "rahe", "hain"], cue: "👩🏽 Riya ➕ Siya · ⏱️ 5 min · 💻 online" },
+      { id: "hum_10min", en: "We are coming home in 10 minutes.", roman: "Hum das minute mei ghar aa rahe hain.", deva: "हम दस मिनट में घर आ रहे हैं।", tokens: ["hum", "das", "minute", "mei", "ghar", "aa", "rahe", "hain"], cue: "👨‍👩‍👧 We · ⏱️ 10 min · coming · 🏠" },
+      { id: "voh_2min", en: "She is coming to the office in 2 minutes.", roman: "Voh do minute mei office aa rahi hai.", deva: "वह दो मिनट में ऑफिस आ रही है।", tokens: ["voh", "do", "minute", "mei", "office", "aa", "rahi", "hai"], cue: "👩🏽 She · ⏱️ 2 min · coming · 🏢" },
+      { id: "aap_canada_q", en: "Are you coming to Canada?", roman: "Aap Canada aa rahe hain?", deva: "आप कनाडा आ रहे हैं?", tokens: ["aap", "canada", "aa", "rahe", "hain"], cue: "❓ Ask Aunty: coming · 🇨🇦 Canada?" },
+      { id: "main_jan_canada", en: "I am coming to Canada in January.", roman: "Main January mei Canada aa rahi hoon.", deva: "मैं जनवरी में कनाडा आ रही हूँ।", tokens: ["main", "january", "mei", "canada", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · in January · coming · 🇨🇦" },
+      { id: "hum_dec_india", en: "We are coming to India in December.", roman: "Hum December mei India aa rahe hain.", deva: "हम दिसंबर में इंडिया आ रहे हैं।", tokens: ["hum", "december", "mei", "india", "aa", "rahe", "hain"], cue: "👨‍👩‍👧 We · in December · coming · 🇮🇳", ask: { hi: "Aap India kab aa rahe hain?", dv: "आप इंडिया कब आ रहे हैं?", en: "When are you coming to India?" } },
+      { id: "main_dec_india", en: "I am coming to India in December.", roman: "Main December mei India aa rahi hoon.", deva: "मैं दिसंबर में इंडिया आ रही हूँ।", tokens: ["main", "december", "mei", "india", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · in December · coming · 🇮🇳" },
+      { id: "aaj_ram", en: "Ram is coming home today.", roman: "Aaj Ram ghar aa raha hai.", deva: "आज राम घर आ रहा है।", tokens: ["aaj", "ram", "ghar", "aa", "raha", "hai"], alts: [["ram", "aaj", "ghar", "aa", "raha", "hai"]], cue: "📅 Today · 👨🏽 Ram · coming · 🏠" },
+      { id: "khana_5min", en: "The food is coming in 5 minutes.", roman: "Khana panch minute mei aa raha hai.", deva: "खाना पाँच मिनट में आ रहा है।", tokens: ["khana", "panch", "minute", "mei", "aa", "raha", "hai"], cue: "🍛 Food · ⏱️ 5 min · coming", ask: { hi: "Khana kab aa raha hai?", dv: "खाना कब आ रहा है?", en: "When is the food coming?" } },
+      { id: "aaj_aap_ghar_q", en: "Are you coming home today?", roman: "Aaj aap ghar aa rahe hain?", deva: "आज आप घर आ रहे हैं?", tokens: ["aaj", "aap", "ghar", "aa", "rahe", "hain"], alts: [["aap", "aaj", "ghar", "aa", "rahe", "hain"]], cue: "❓ Ask Aunty: today · coming · 🏠?" },
+      { id: "main_5min_bahar", en: "I'm coming outside in 5 minutes.", roman: "Main panch minute mei bahar aa rahi hoon.", deva: "मैं पाँच मिनट में बाहर आ रही हूँ।", tokens: ["main", "panch", "minute", "mei", "bahar", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · ⏱️ 5 min · coming · 🌳 outside" },
+      { id: "main_10min_ghar", en: "I'm coming home in 10 minutes.", roman: "Main das minute mei ghar aa rahi hoon.", deva: "मैं दस मिनट में घर आ रही हूँ।", tokens: ["main", "das", "minute", "mei", "ghar", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · ⏱️ 10 min · coming · 🏠" },
+      { id: "main_jaldi", en: "I'm coming outside quickly.", roman: "Main jaldi bahar aa rahi hoon.", deva: "मैं जल्दी बाहर आ रही हूँ।", tokens: ["main", "jaldi", "bahar", "aa", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · ⚡ quickly · coming · 🌳 outside" }
+    ],
+    quiz: [
+      { prompt: "I am coming home:", options: ["Main ghar aa rahi hoon.", "Main ghar jaa rahi hoon.", "Main ghar aa raha hoon."], answer: 0, whys: ["", "<b>jaa</b> = go. Coming = <b>aa</b>.", "You're a woman → <b>rahi</b>."] },
+      { prompt: "What number is panch?", hi: "panch", options: ["5", "10", "7"], answer: 0, whys: ["", "10 = <b>das</b>.", "7 = <b>saat</b>."] },
+      { prompt: "What number is das?", hi: "das", options: ["10", "2", "6"], answer: 0, whys: ["", "2 = <b>do</b>.", "6 = <b>che</b>."] },
+      { prompt: "“In 10 minutes” is…", options: ["das minute mei", "minute das mei", "das mei minute"], answer: 0, whys: ["", "Number first: <b>das minute mei</b>.", "It's <b>das minute mei</b>."] },
+      { prompt: "We are coming home in 10 minutes:", options: ["Hum das minute mei ghar aa rahe hain.", "Hum das minute mei ghar aa raha hai.", "Hum das minute mei ghar aa rahi hoon."], answer: 0, whys: ["", "<b>Hum</b> → <b>rahe hain</b>.", "That's for Main (I)."] },
+      { prompt: "Food is coming in 5 minutes — khana is masculine:", options: ["Khana panch minute mei aa raha hai.", "Khana panch minute mei aa rahi hai.", "Khana panch minute mei aa rahe hain."], answer: 0, whys: ["", "<b>khana</b> is masculine → <b>raha</b> (your teacher's ✓!).", "One thing → <b>raha hai</b>."] },
+      { prompt: "Are you coming? (to Aunty)", options: ["Aap aa rahe hain?", "Aap aa rahi hoon?", "Aap jaa rahe hain?"], answer: 0, whys: ["", "With aap → <b>rahe hain</b>.", "<b>jaa</b> = go. Coming = <b>aa</b>."] }
+    ],
+    transforms: [["main_ghar_aa", "jack_ghar_aa"], ["jack_10min", "hum_10min"], ["main_jan_canada", "main_dec_india"], ["main_dec_india", "hum_dec_india"], ["voh_2min", "jack_10min"], ["main_5min_bahar", "main_10min_ghar"]],
+    buildItems: ["main_aa", "main_ghar_aa", "jack_ghar_aa", "aap_aa_q", "haan_5min", "jack_10min", "hum_10min", "main_jan_canada", "khana_5min", "main_5min_bahar"],
+    chat: {
+      who: "aunty",
+      lines: [
+        { them: "Hello Anissa! Aaj aap ghar aa rahe hain?", dv: "हैलो अनीसा! आज आप घर आ रहे हैं?", en: "Hello Anissa! Are you coming home (over) today?" },
+        { type: "haan_5min", goal: "Say yes, you're coming in 5 minutes." },
+        { them: "Aap kahan hain?", dv: "आप कहाँ हैं?", en: "Where are you?" },
+        { type: "main_car", goal: "Say you're in the car." },
+        { them: "Accha! Aur Jack bhi aa raha hai?", dv: "अच्छा! और जैक भी आ रहा है?", en: "Nice! And is Jack coming too?" },
+        { pick: [{ text: "Haan, Jack das minute mei aa raha hai.", ok: true }, { text: "Haan, Jack das minute mei aa rahi hai.", why: "Jack is a man → <b>raha</b>." }, { text: "Haan, Jack das minute mei jaa raha hai.", why: "<b>jaa</b> = going. He's coming → <b>aa</b>." }] },
+        { them: "Bahut accha! Khana panch minute mei ready hai. 😊", dv: "बहुत अच्छा! खाना पाँच मिनट में रेडी है।", en: "Very good! The food is ready in 5 minutes." },
+        { pick: [{ text: "Shukriya Aunty ji! Main jaldi aa rahi hoon! 🏃🏽‍♀️", ok: true }] }
+      ]
+    }
+  };
+
+  /* ===================== CLASS 5 (Dec 15): Subah, Shaam aur Nahi =====================
+     Times of day · aaj / kal · NOT: nahi goes right before the verb · from … till = … se … tak (baje = o'clock). */
+  const classMod5 = {
+    id: "class5", icon: "🌅", title: "Subah, Shaam aur Nahi", tagline: "From your Dec 15 class: when — and saying you're NOT going", minutes: "15–20",
+    stages: ["learn", "words", "quiz", "build", "transform", "chat", "challenge"],
+    stageInfo: {
+      learn: { desc: "subah · dopahar · shaam · raat · kal · nahi before the verb · se … tak." },
+      words: { title: "Words from Class", desc: "subah, dopahar, shaam, raat, kal, nahi, se, tak, baje" },
+      quiz: { icon: "🚫", title: "When & Not", desc: "Morning or evening? Where does nahi go?" },
+      chat: { title: "Call with Uncle", desc: "Uncle asks about your plans — and your work hours." }
+    },
+    formula: [["Who", "subject"], ["(when)", "other"], ["(place)", "thing"], ["nahi", "other"], ["jaa / aa", "verb"], ["rahi / raha / rahe", "aux"], ["hoon / hai / hain", "aux"]],
+    formulaText: "Who + (aaj / kal / subah) + place + nahi + jaa + rahi + hoon",
+    mistakes: [NOT_TUM],
+    confusions: RAHA_RAHI.concat([["aaj", "kal", "<b>aaj</b> = today. Tomorrow = <b>kal</b>."], ["kal", "aaj", "<b>kal</b> = tomorrow. Today = <b>aaj</b>."],
+      ["shaam", "subah", "<b>shaam</b> = evening. Morning = <b>subah</b>."], ["subah", "shaam", "<b>subah</b> = morning. Evening = <b>shaam</b>."],
+      ["tak", "se", "<b>se</b> = from, <b>tak</b> = till. From 9 → nau baje <b>se</b>."], ["se", "tak", "<b>tak</b> = till. Till 5 → panch baje <b>tak</b>."]]),
+    cards: [
+      { id: "subah", roman: "subah", deva: "सुबह", en: "morning", emoji: "🌅", sounds: "SUB-ah (people also say subeh)" },
+      { id: "dopahar", roman: "dopahar", deva: "दोपहर", en: "afternoon", emoji: "☀️", sounds: "doh-PUH-har (do + pahar = two parts)" },
+      { id: "shaam", roman: "shaam", deva: "शाम", en: "evening", emoji: "🌇", sounds: "SHAAM" },
+      { id: "raat", roman: "raat", deva: "रात", en: "night", emoji: "🌙", sounds: "RAAT" },
+      { id: "kal", roman: "kal", deva: "कल", en: "tomorrow", emoji: "➡️📅", sounds: "KUL" },
+      { id: "nahin", roman: "nahi", deva: "नहीं", en: "not / no", emoji: "🚫", sounds: "nuh-HEE" },
+      { id: "se", roman: "se", deva: "से", en: "from", emoji: "▶️", sounds: "SAY" },
+      { id: "tak", roman: "tak", deva: "तक", en: "till / until", emoji: "⏹️", sounds: "TUK" },
+      { id: "baje", roman: "baje", deva: "बजे", en: "o'clock", emoji: "🕘", sounds: "BUJ-ay" }
+    ],
+    lesson: [
+      { kind: "tip", kicker: "From your Dec 15 class", title: "When things happen",
+        html: "<ul><li><b>subah</b> — morning</li><li><b>dopahar</b> — afternoon (do + pahar = “two parts” of the day)</li><li><b>shaam</b> — evening</li><li><b>raat</b> — night</li><li><b>aaj</b> — today · <b>kal</b> — tomorrow</li></ul>“In the morning” = <b>subah</b> or <b>subah mei</b> — both are fine." },
+      { kind: "explain", kicker: "Saying NOT", title: "nahi goes right before the verb",
+        blocks: [[["main"], "I"], [["kal"], "tomorrow"], [["office"], "office"], [["nahin"], "not"], [["ja"], "go"], [["rahi"], "…-ing"], [["hoon"], "am"]],
+        roman: "Main kal office nahi jaa rahi hoon.", deva: "मैं कल ऑफिस नहीं जा रही हूँ।", en: "I am not going to the office tomorrow.", emoji: "🚫",
+        note: "Your teacher's practice: take any <b>jaa / aa</b> sentence and put <b>nahi</b> just before <b>jaa</b>." },
+      { kind: "swap", kicker: "Not going", title: "Tap each one", options: ["main_kal_nahi", "jack_india_nahi", "hum_mall_nahi", "voh_school_nahi"],
+        note: "<b>nahi</b> always sits right before <b>jaa</b>. The ending still follows the person." },
+      { kind: "tip", kicker: "When first or later", title: "Kal main… or Main kal… — both work",
+        html: "<ul><li><b>Kal</b> main office nahi jaa rahi hoon.</li><li>Main <b>kal</b> office nahi jaa rahi hoon.</li></ul>Same with <b>shaam mei</b>: “Shaam mei voh library nahi jaa rahi hai” = “Voh shaam mei library nahi jaa rahi hai”.",
+        examples: ["voh_kal_office", "shaam_library"] },
+      { kind: "explain", kicker: "From … till", title: "nau baje se panch baje tak",
+        blocks: [[["main"], "I"], [["nau", "baje", "se"], "from 9 o'clock"], [["panch", "baje", "tak"], "till 5 o'clock"], [["kaam", "karti"], "work"], [["hoon"], "am"]],
+        roman: "Main nau baje se panch baje tak kaam karti hoon.", deva: "मैं नौ बजे से पाँच बजे तक काम करती हूँ।", en: "I work from 9 till 5.", emoji: "🕘",
+        note: "<b>se</b> = from, <b>tak</b> = till, <b>baje</b> = o'clock. Both come <i>after</i> the time." },
+      { kind: "quiz", q: { prompt: "Jack is not going to India:", options: ["Jack India nahi jaa raha hai.", "Jack nahi India jaa raha hai.", "Jack India jaa raha nahi hai."], answer: 0,
+        whys: ["", "<b>nahi</b> goes right before <b>jaa</b>: India <b>nahi jaa</b>.", "Put <b>nahi</b> before the verb, not at the end."] } },
+      { kind: "order", item: "main_kal_nahi", chunks: [["main"], ["kal"], ["office"], ["nahin"], ["ja"], ["rahi"], ["hoon"]] }
+    ],
+    items: [
+      { id: "main_aaj_paani", en: "I am drinking water today.", roman: "Main aaj paani pi rahi hoon.", deva: "मैं आज पानी पी रही हूँ।", tokens: ["main", "aaj", "paani", "drink", "rahi", "hoon"], cue: "🙋🏽‍♀️ I · today · drinking 💧 water" },
+      { id: "voh_subah_ghar", en: "He is coming home in the morning.", roman: "Voh subah ghar aa raha hai.", deva: "वह सुबह घर आ रहा है।", tokens: ["voh", "subah", "ghar", "aa", "raha", "hai"], alts: [["voh", "subah", "mei", "ghar", "aa", "raha", "hai"]], cue: "👨🏽 He · 🌅 morning · coming · 🏠" },
+      { id: "main_kal_nahi", en: "I am not going to the office tomorrow.", roman: "Main kal office nahi jaa rahi hoon.", deva: "मैं कल ऑफिस नहीं जा रही हूँ।", tokens: ["main", "kal", "office", "nahin", "ja", "rahi", "hoon"], alts: [["kal", "main", "office", "nahin", "ja", "rahi", "hoon"]], cue: "🙋🏽‍♀️ I · tomorrow · 🚫 not going · 🏢", ask: { hi: "Aap kal office jaa rahe hain?", dv: "आप कल ऑफिस जा रहे हैं?", en: "Are you going to the office tomorrow?" } },
+      { id: "jack_india_nahi", en: "Jack is not going to India.", roman: "Jack India nahi jaa raha hai.", deva: "जैक इंडिया नहीं जा रहा है।", tokens: ["jack", "india", "nahin", "ja", "raha", "hai"], cue: "👨🏽 Jack · 🚫 not going · 🇮🇳" },
+      { id: "hum_mall_nahi", en: "We are not going to the mall.", roman: "Hum mall nahi jaa rahe hain.", deva: "हम मॉल नहीं जा रहे हैं।", tokens: ["hum", "mall", "nahin", "ja", "rahe", "hain"], cue: "👨‍👩‍👧 We · 🚫 not going · 🛍️ mall" },
+      { id: "voh_school_nahi", en: "She is not going to school.", roman: "Voh school nahi jaa rahi hai.", deva: "वह स्कूल नहीं जा रही है।", tokens: ["voh", "school", "nahin", "ja", "rahi", "hai"], cue: "👩🏽 She · 🚫 not going · 🏫" },
+      { id: "voh_kal_office", en: "He is not going to the office tomorrow.", roman: "Voh kal office nahi jaa raha hai.", deva: "वह कल ऑफिस नहीं जा रहा है।", tokens: ["voh", "kal", "office", "nahin", "ja", "raha", "hai"], alts: [["kal", "voh", "office", "nahin", "ja", "raha", "hai"]], cue: "👨🏽 He · tomorrow · 🚫 not going · 🏢" },
+      { id: "nau_se_panch", en: "I work from 9 till 5.", roman: "Main nau baje se panch baje tak kaam karti hoon.", deva: "मैं नौ बजे से पाँच बजे तक काम करती हूँ।", tokens: ["main", "nau", "baje", "se", "panch", "baje", "tak", "kaam", "karti", "hoon"], cue: "🙋🏽‍♀️ I · 💼 work · 🕘 9 → 🕔 5", ask: { hi: "Aap kab se kab tak kaam karte hain?", dv: "आप कब से कब तक काम करते हैं?", en: "From when till when do you work?" } },
+      { id: "main_subah_nahi", en: "I am not going to the office in the morning.", roman: "Main subah office nahi jaa rahi hoon.", deva: "मैं सुबह ऑफिस नहीं जा रही हूँ।", tokens: ["main", "subah", "office", "nahin", "ja", "rahi", "hoon"], alts: [["main", "subah", "mei", "office", "nahin", "ja", "rahi", "hoon"]], cue: "🙋🏽‍♀️ I · 🌅 morning · 🚫 not going · 🏢" },
+      { id: "jack_shaam_nahi", en: "Jack is not going home in the evening.", roman: "Jack shaam mei ghar nahi jaa raha hai.", deva: "जैक शाम में घर नहीं जा रहा है।", tokens: ["jack", "shaam", "mei", "ghar", "nahin", "ja", "raha", "hai"], alts: [["jack", "shaam", "ghar", "nahin", "ja", "raha", "hai"]], cue: "👨🏽 Jack · 🌇 evening · 🚫 not going · 🏠" },
+      { id: "priya_aaj_nahi", en: "Priya is not going to school today.", roman: "Priya aaj school nahi jaa rahi hai.", deva: "प्रिया आज स्कूल नहीं जा रही है।", tokens: ["priya", "aaj", "school", "nahin", "ja", "rahi", "hai"], alts: [["aaj", "priya", "school", "nahin", "ja", "rahi", "hai"]], cue: "👩🏽 Priya · today · 🚫 not going · 🏫" },
+      { id: "voh_kal_library", en: "She is not going to the library tomorrow.", roman: "Voh kal library nahi jaa rahi hai.", deva: "वह कल लाइब्रेरी नहीं जा रही है।", tokens: ["voh", "kal", "library", "nahin", "ja", "rahi", "hai"], cue: "👩🏽 She · tomorrow · 🚫 not going · 📚 library" },
+      { id: "shaam_library", en: "She is not going to the library in the evening.", roman: "Shaam mei voh library nahi jaa rahi hai.", deva: "शाम में वह लाइब्रेरी नहीं जा रही है।", tokens: ["shaam", "mei", "voh", "library", "nahin", "ja", "rahi", "hai"], alts: [["voh", "shaam", "mei", "library", "nahin", "ja", "rahi", "hai"], ["shaam", "voh", "library", "nahin", "ja", "rahi", "hai"]], cue: "🌇 evening · 👩🏽 she · 🚫 not going · 📚" },
+      { id: "jack_aaj_ghar", en: "Jack is coming home today.", roman: "Jack aaj ghar aa raha hai.", deva: "जैक आज घर आ रहा है।", tokens: ["jack", "aaj", "ghar", "aa", "raha", "hai"], alts: [["aaj", "jack", "ghar", "aa", "raha", "hai"]], cue: "👨🏽 Jack · today · coming · 🏠" },
+      { id: "khana_jaldi", en: "The food is coming quickly today.", roman: "Khana aaj jaldi aa raha hai.", deva: "खाना आज जल्दी आ रहा है।", tokens: ["khana", "aaj", "jaldi", "aa", "raha", "hai"], cue: "🍛 Food · today · ⚡ quickly · coming" },
+      { id: "main_raat_ghar", en: "I am coming home at night.", roman: "Main raat ko ghar aa rahi hoon.", deva: "मैं रात को घर आ रही हूँ।", tokens: ["main", "raat", "ko", "ghar", "aa", "rahi", "hoon"], alts: [["main", "raat", "ghar", "aa", "rahi", "hoon"], ["main", "raat", "mei", "ghar", "aa", "rahi", "hoon"]], cue: "🙋🏽‍♀️ I · 🌙 night · coming · 🏠" },
+      { id: "main_dopahar", en: "I am going to the gym in the afternoon.", roman: "Main dopahar mei gym jaa rahi hoon.", deva: "मैं दोपहर में जिम जा रही हूँ।", tokens: ["main", "dopahar", "mei", "gym", "ja", "rahi", "hoon"], alts: [["main", "dopahar", "gym", "ja", "rahi", "hoon"]], cue: "🙋🏽‍♀️ I · ☀️ afternoon · going · 🏋🏽‍♀️ gym" }
+    ],
+    quiz: [
+      { prompt: "What does shaam mean?", hi: "shaam", options: ["evening", "morning", "night"], answer: 0, whys: ["", "Morning = <b>subah</b>.", "Night = <b>raat</b>."] },
+      { prompt: "What does kal mean here? “Main kal office nahi jaa rahi hoon.”", options: ["tomorrow", "today", "now"], answer: 0, whys: ["", "Today = <b>aaj</b>.", "Now = <b>abhi</b>."] },
+      { prompt: "Where does nahi go?", options: ["Hum mall nahi jaa rahe hain.", "Hum nahi mall jaa rahe hain.", "Hum mall jaa rahe nahi hain."], answer: 0, whys: ["", "<b>nahi</b> goes right before the verb: mall <b>nahi jaa</b>.", "Not at the end — right before <b>jaa</b>."] },
+      { prompt: "She is not going to school:", options: ["Voh school nahi jaa rahi hai.", "Voh school nahi jaa raha hai.", "Voh school nahi jaa rahi hoon."], answer: 0, whys: ["", "She → <b>rahi</b>.", "With voh → <b>hai</b>."] },
+      { prompt: "From 9 till 5:", options: ["nau baje se panch baje tak", "nau baje tak panch baje se", "se nau baje tak panch baje"], answer: 0, whys: ["", "<b>se</b> = from (after 9), <b>tak</b> = till (after 5).", "<b>se</b> and <b>tak</b> come <i>after</i> the time."] },
+      { prompt: "What does dopahar mean?", hi: "dopahar", options: ["afternoon", "evening", "tomorrow"], answer: 0, whys: ["", "Evening = <b>shaam</b>.", "Tomorrow = <b>kal</b>."] },
+      { prompt: "He is not going to the office tomorrow:", options: ["Kal voh office nahi jaa raha hai.", "Kal voh office nahi jaa rahi hai.", "Aaj voh office nahi jaa raha hai."], answer: 0, whys: ["", "He → <b>raha</b>.", "<b>aaj</b> = today. Tomorrow = <b>kal</b>."] }
+    ],
+    transforms: [["main_kal_nahi", "voh_kal_office"], ["jack_india_nahi", "voh_school_nahi"], ["hum_mall_nahi", "jack_india_nahi"], ["priya_aaj_nahi", "voh_kal_library"], ["jack_aaj_ghar", "voh_subah_ghar"]],
+    buildItems: ["main_kal_nahi", "jack_india_nahi", "hum_mall_nahi", "voh_school_nahi", "nau_se_panch", "main_subah_nahi", "priya_aaj_nahi", "shaam_library", "jack_aaj_ghar", "main_dopahar"],
+    chat: {
+      who: "uncle",
+      lines: [
+        { them: "Namaste Anissa! Aap kal office jaa rahe hain?", dv: "नमस्ते अनीसा! आप कल ऑफिस जा रहे हैं?", en: "Hello Anissa! Are you going to the office tomorrow?" },
+        { type: "main_kal_nahi", goal: "Say no — you're not going to the office tomorrow." },
+        { them: "Accha! Aap kab se kab tak kaam karte hain?", dv: "अच्छा! आप कब से कब तक काम करते हैं?", en: "I see! From when till when do you work?" },
+        { type: "nau_se_panch", goal: "Say you work from 9 till 5." },
+        { them: "Aur Jack? Voh shaam mei ghar aa raha hai?", dv: "और जैक? वह शाम में घर आ रहा है?", en: "And Jack? Is he coming home in the evening?" },
+        { pick: [{ text: "Nahi, Jack shaam mei ghar nahi aa raha hai.", ok: true }, { text: "Nahi, Jack shaam mei ghar nahi aa rahi hai.", why: "Jack is a man → <b>raha</b>." }, { text: "Nahi, Jack shaam mei ghar aa raha nahi hai.", why: "<b>nahi</b> goes right before the verb: ghar <b>nahi aa</b>." }] },
+        { them: "Theek hai. Raat ko khana khaate hain! 😊", dv: "ठीक है। रात को खाना खाते हैं!", en: "Okay. Let's eat dinner at night!" },
+        { pick: [{ text: "Haan Uncle ji! Shukriya! 🙏🏽", ok: true }] }
       ]
     }
   };
@@ -989,6 +1336,9 @@
   // Meanings for words that only appear inside sentences (chat lines, Filmi moments…): tap a word in the app to see them.
   // word: [meaning, Devanagari, 1 if it's the same word in English]. Course words already have meanings in the lexicon.
   C.gloss = {
+    "enjoy": ["enjoy (Hinglish — ‘enjoy karo’ = have fun)", "एंजॉय", 1],
+    "ready": ["ready (Hinglish)", "रेडी", 1],
+    "khaate": ["eat (‘khana khaate hain’ = let's eat)", "खाते"],
     "saat": ["seven (7)", "सात"],
     "baje": ["o'clock (‘saat baje’ = at seven)", "बजे"],
     "piyenge": ["will drink (respectful — for elders)", "पियेंगे"],
@@ -1291,7 +1641,7 @@
     }
   };
 
-  C.modules.unshift(classMod, classMod2);            // her classes come first, in order
+  C.modules.unshift(classMod, classMod2, classMod3, classMod4, classMod5); // her classes come first, in order
   C.modules.splice(C.modules.findIndex((m) => m.id === "m1") + 1, 0, himMod); // after "What Am I Doing?" (it reuses those verbs)
 
   // Speak It! — answer out loud, no tiles or typing. Questions (ask) and picture cues for her first class:
