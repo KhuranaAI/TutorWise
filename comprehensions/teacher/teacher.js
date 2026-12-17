@@ -173,7 +173,7 @@ if (window.TW_DEMO) {
   // The reading open on the Live tab: made-up questions and a made-up key, so
   // the preview shows the tutor's answer notes.
   const lm = S.catalog.byId.get(g5[12]);
-  S.full.set(lm.id, { module_id: lm.id, questions: lm.q.map((q) => (q[2] === "mc"
+  S.full.set(lm.id, { module_id: lm.id, passage_paragraphs: [{ n: 1, text: "This is a made-up passage for the preview." }, { n: 2, text: "Nothing on this page comes from a real reading." }], questions: lm.q.map((q) => (q[2] === "mc"
     ? { question_id: q[0], number: q[1], type: "multiple_choice", text: "A made-up multiple-choice question.", options: ["a", "b", "c", "d"].map((o) => ({ key: o, text: `Choice ${o}` })) }
     : { question_id: q[0], number: q[1], type: "short_answer", text: "A made-up written question." })) });
   S.answerKeys.set(lm.id, { module_id: lm.id, questions: lm.q.map((q) => (q[2] === "mc"
@@ -451,6 +451,7 @@ function liveDetail(p) {
         notesOn ? liveNotes(kq(q.question_id)) : null);
     });
   }
+  const paras = guided ? [] : (mod && mod.passage_paragraphs) || (key && key.passage_paragraphs) || [];
   return h("div", { class: "live-detail" },
     h("div", { class: "live-detail-head" },
       h("h2", {}, guided ? "Written answers so far" : "Their page right now"),
@@ -459,6 +460,9 @@ function liveDetail(p) {
         " Show answer notes")),
     !guided && notesOn && key === null ? h("p", { class: "muted" }, "Loading the answer notes…") : null,
     !guided && notesOn && key === false ? h("p", { class: "muted" }, "No answer key is uploaded for this reading, so there are no notes.") : null,
+    // The passage, so the tutor can read along and point at a paragraph.
+    paras.length ? h("div", { class: "passage-ref live-passage" }, keepOpen("passage:" + p.module_id, "Show the reading",
+      paras.map((x) => h("p", {}, h("strong", { class: "pn" }, `[${x.n}] `), x.text)))) : null,
     body,
     guided && ev.length ? [
       h("h2", {}, "Each step so far"),
