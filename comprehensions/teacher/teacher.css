@@ -420,3 +420,16 @@ details.start-more:not([open]) { padding-top: 12px; padding-bottom: 12px; }
 .mod-mark { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--pen, #c0392b); border-radius: 10px; }
 .mod-mark-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .mod-mark ul.plain li { margin: 4px 0; }
+
+/* Live tab: the student's page with the tutor's answer notes */
+.live-detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.live-toggle { font-size: .95rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.live-answer { padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.live-answer:last-child { border-bottom: 0; }
+.live-blank .answer { font-style: italic; }
+.live-notes { margin-top: 6px; border-left: 4px solid var(--gold, #c9a227); background: #fffbe9; border-radius: 0 8px 8px 0; padding: 8px 12px; font-size: .95rem; }
+.live-notes p, .live-notes ul { margin: 4px 0; }
+.live-notes ul { padding-left: 20px; }
+.live-notes-head { font-weight: 700; color: var(--heading); }
+.live-notes details { margin-top: 4px; }
+.live-notes summary { cursor: pointer; }

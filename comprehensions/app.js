@@ -22,7 +22,7 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, collection, query, where, s
 import { renderModule, h, showError } from "./player.js?v=6"; // bump with index.html
 import { loadCatalog, coverUrl, skillStats, levelOf, familyOf, HABITS, readingNo } from "./skills.js?v=3";
 import { mergeDrafts, hasAnswers, startFromHandIn } from "./drafts.js?v=2";
-import { shapeMarks } from "./marks.js?v=2";
+import { shapeMarks } from "./marks.js?v=3";
 import { MARK_KINDS, pieces, cleanMarks } from "./marking-core.js?v=2";
 import { SKILL_MODULES } from "./modules/list.js?v=1";
 
@@ -122,7 +122,7 @@ async function openTeacher() {
   document.body.classList.remove("signed-out");
   app.replaceChildren(h("p", { class: "loading" }, "Loading…"));
   window.TW_PORTAL = true; // teacher.js: on sign-out, come back to this sign-in page
-  await import("./teacher/teacher.js?v=12");
+  await import("./teacher/teacher.js?v=13");
 }
 
 async function openStudent() {
@@ -244,7 +244,7 @@ function renderReadings() {
   // First what the tutor sent back, then what is already started.
   const rank = (m) => (isReturned(m.id) ? 2 : hasDraft(m.id) ? 1 : 0);
   by.todo.sort((a, b) => rank(b) - rank(a));
-  const stats = skillStats([...student.grades.values()], student.catalog);
+  const stats = skillStats(student.skillGrades || [...student.grades.values()], student.catalog);
   const next = by.todo[0];
   const chip = (id, label) => h("button", { type: "button", class: "chip", "aria-pressed": String(V.filter === id),
     onclick: () => { V.filter = id; render(); } }, `${label} (${by[id].length})`);
@@ -334,7 +334,8 @@ function renderMarks() {
             m ? cover(m, "mark-img") : null,
             h("span", { class: "mark-main" },
               h("span", { class: "rcard-title" }, m ? m.title : g.module_id),
-              h("span", { class: "rcard-meta" }, `${m ? `${readingNo(m)} · ` : ""}Marked ${fmtDay(g.marked_at || g.graded_at)}`)),
+              h("span", { class: "rcard-meta" }, `${m ? `${readingNo(m)} · ` : ""}Marked ${fmtDay(g.marked_at || g.graded_at)}`),
+              g.first ? h("span", { class: "attempts" }, `First attempt ${g.first.marks_awarded}/${g.first.total_marks} · Second attempt ${g.marks_awarded}/${g.total_marks}`) : null),
             h("span", { class: `score lv-${levelOf(pct).key}` }, `${g.marks_awarded}/${g.total_marks}`, h("small", {}, `${pct}%`))));
         }))
       : h("p", { class: "empty" }, "No marks yet. After you hand in a reading, your tutor marks it and your mark shows here.")));
@@ -353,6 +354,19 @@ function markedAnswer(answer, marks, cls = "rq-answer") {
     list.length ? h("ol", { class: "mk-list" }, list.map((m, i) => h("li", {},
       h("span", { class: "mk-chip" }, String(i + 1)), " ", h("strong", {}, MARK_KINDS[m.kind].label), m.fix ? `: ${m.fix}` : ""))) : null,
   ];
+}
+
+// One question's feedback on a paper sent back to fix: the mark, the first
+// answer as the tutor marked it, and the next step. It sits right above the
+// question, the way a marked paper reads. A wrong multiple-choice answer is
+// not given away: the student reads again and chooses again.
+function paperNote(r, fix) {
+  const full = r.score === r.max_marks, mc = r.type === "multiple_choice";
+  const say = full ? "Full marks." : mc ? "Not right yet. Read that part again, then choose again." : fix ? "Fix this one." : "You can make this one better.";
+  return h("div", { class: `paper-note ${full ? "ok" : fix || mc ? "fix" : "part"}`, role: "note" },
+    h("p", { class: "paper-note-head" }, h("span", { class: "paper-note-score" }, `${r.score}/${r.max_marks}`), h("strong", {}, `Question ${r.number}: `), say),
+    !mc && !full && String(r.answer ?? "").trim() ? [h("p", { class: "rq-label" }, "Your first answer, marked"), markedAnswer(r.answer, r.marks, "fix-answer")] : null,
+    !mc && !full && r.reasoning ? h("p", { class: "rq-note" }, h("strong", {}, "Next step: "), r.reasoning.replace(/^AI:\s*/, "")) : null);
 }
 
 // Marks the student hasn't opened yet: shown on the home page until they read the feedback.
@@ -383,7 +397,9 @@ function modMarksSeen() {
 }
 
 async function renderReview(subId) {
-  const g = [...student.grades.values()].find((x) => x.submission_id === subId);
+  const both = [...student.grades.values()].flatMap((x) => (x.first ? [x, x.first] : [x]));
+  const g = both.find((x) => x.submission_id === subId);
+  const second = [...student.grades.values()].find((x) => x.first && x.first.submission_id === subId); // set when this is a first attempt that was marked again
   if (!g) { V.open = null; return render(); }
   markSeen(subId);
   const m = student.catalog.byId.get(g.module_id);
@@ -402,7 +418,11 @@ async function renderReview(subId) {
       h("div", {},
         h("h1", {}, m ? m.title : g.module_id),
         h("p", { class: "muted" }, `${m ? `${readingNo(m)} · ` : ""}Marked ${fmtDay(g.marked_at || g.graded_at)}`),
-        h("p", { class: `score big lv-${levelOf(pct).key}` }, `${g.marks_awarded} / ${g.total_marks}`, h("small", {}, `${pct}%`)))),
+        h("p", { class: `score big lv-${levelOf(pct).key}` }, `${g.marks_awarded} / ${g.total_marks}`, h("small", {}, `${pct}%`)),
+        g.first ? h("p", { class: "attempts" }, `This is your second attempt. First attempt: ${g.first.marks_awarded}/${g.first.total_marks}. `,
+          h("button", { type: "button", class: "btn-link", onclick: () => { V.open = g.first.submission_id; render(); } }, "See first attempt")) : null,
+        second ? h("p", { class: "attempts" }, `This is your first attempt. Second attempt: ${second.marks_awarded}/${second.total_marks}. `,
+          h("button", { type: "button", class: "btn-link", onclick: () => { V.open = second.submission_id; render(); } }, "See second attempt")) : null)),
     mod ? h("details", { class: "passage-ref" }, h("summary", {}, "Show the reading"),
       mod.passage_paragraphs.map((p) => h("p", {}, h("strong", {}, `[${p.n}] `), p.text))) : null,
     (g.questions || []).map((r) => {
@@ -430,7 +450,7 @@ async function renderReview(subId) {
 // ---------- my skills ------------------------------------------------------
 function renderSkills() {
   document.title = "My skills | TutorWise";
-  const stats = skillStats([...student.grades.values()], student.catalog);
+  const stats = skillStats(student.skillGrades || [...student.grades.values()], student.catalog);
   const cat = student.catalog;
   const fams = Object.keys(cat.families);
   // One line per skill: a bar, the level, and "Improving" when recent marks are up.
@@ -548,16 +568,23 @@ async function openModule(m) {
   renderModule(null, mod); // draws its own top bar, with "← My readings" from CFG.onBack
   if (isReturned(m.id)) {
     const back = student.returned.get(m.id);
-    // Sent back to fix: show each answer to fix with the tutor's marks on it.
-    const toFix = back.fix ? (back.grade.questions || []).filter((r) => (back.questions || []).includes(r.question_id)) : [];
-    document.querySelector("form.questions")?.prepend(h("div", { class: "back-note", role: "note" },
-      h("strong", {}, back.fix ? "Fix these, then hand it in again." : "Your tutor asked you to work on this again."),
-      back.note ? h("p", {}, `"${back.note}"`) : null,
-      toFix.map((r) => h("div", { class: "fix-q" },
-        h("p", { class: "rq-label" }, `Question ${r.number}`),
-        markedAnswer(r.answer, r.marks, "fix-answer"),
-        r.reasoning ? h("p", { class: "rq-note" }, r.reasoning.replace(/^AI:\s*/, "")) : null)),
-      h("p", {}, back.fix ? "Your answers are below. Fix the marked parts. Your mark stays the same; your writing level can go up." : "Your answers are still here. Fix them, then press Hand in again.")));
+    const form = document.querySelector("form.questions");
+    if (back.fix) {
+      // Marked and sent back to fix, laid out like a marked paper: the mark at
+      // the top, then the tutor's feedback right above each question.
+      const g = back.grade, toFix = new Set(back.questions || []);
+      form?.prepend(h("div", { class: "back-note", role: "note" },
+        h("strong", {}, "Your tutor marked this. Fix the marked questions, then hand it in again."),
+        h("p", { class: "back-mark" }, "First attempt: ", h("b", {}, `${g.marks_awarded} / ${g.total_marks}`)),
+        back.note ? h("p", {}, `"${back.note}"`) : null,
+        h("p", {}, "Your tutor's feedback is above each question. When you hand it in again, you get a second mark. You keep both marks.")));
+      for (const r of g.questions || []) document.getElementById(`q-${r.number}`)?.before(paperNote(r, toFix.has(r.question_id)));
+    } else {
+      form?.prepend(h("div", { class: "back-note", role: "note" },
+        h("strong", {}, "Your tutor asked you to work on this again."),
+        back.note ? h("p", {}, `"${back.note}"`) : null,
+        h("p", {}, "Your answers are still here. Fix them, then press Hand in again.")));
+    }
   }
   window.scrollTo(0, 0);
 }
@@ -658,6 +685,10 @@ if (DEMO === "student") {
   // Made-up records, shaped like the database's, go through the same
   // shapeMarks() a real sign-in uses.
   const marked = demoGrades(catalog, ids.slice(0, 7), "demo");
+  // The oldest marked reading was fixed and marked again: it has two attempts.
+  const firstTry = { ...marked[0], submission_id: "demo-first", marks_awarded: Math.max(0, marked[0].marks_awarded - 3), graded_at: "2026-11-09T10:00:00Z",
+    fix: { questions: [], note: "", at: "2026-11-09T10:00:00Z" } };
+  marked[0].fix_of = "demo-first";
   // The newest marked reading was sent back to fix its first written answer.
   const fixIt = marked[marked.length - 1];
   fixIt.fix = { questions: [fixIt.questions.find((q) => q.type !== "multiple_choice").question_id], note: "Fix the circled words, then hand it in again.", at: "2026-12-01T10:00:00Z" };
@@ -665,11 +696,12 @@ if (DEMO === "student") {
   const away = catalog.byId.get(ids[8]);  // work "in the cloud" this browser has never seen
   Object.assign(student, shapeMarks({
     work: [{ module: "mainidea", progress: 33, label: "3 of 9 story rounds finished" }, { module: "essay", progress: 40, label: "" }],
-    grades: [...marked,
+    grades: [...marked, firstTry,
       { submission_id: "demo-back", module_id: again.id, student_id: "demo", status: "returned", released: true, questions: [], graded_at: "2026-11-30T16:00:00.000Z",
         returned: { note: "Use full sentences, and give a detail from the passage for questions 3 and 4.", at: "2026-11-30T16:00:00.000Z" } }],
     subs: [...marked.map((g, i) => ({ submission_id: g.submission_id, module_id: g.module_id, submitted_at: `2026-11-${10 + i}T09:00:00.000Z`,
       answers: g.questions.map((q) => ({ question_id: q.question_id, answer: q.answer })) })),
+      { submission_id: "demo-first", module_id: marked[0].module_id, submitted_at: "2026-11-08T09:00:00.000Z", answers: [] },
       { submission_id: "demo-wait", module_id: ids[7], submitted_at: "2026-11-27T15:30:00.000Z" }, // handed in, not marked yet
       { submission_id: "demo-back", module_id: again.id, started_at: "2026-11-29T15:00:00.000Z", submitted_at: "2026-11-29T15:30:00.000Z",
         answers: again.q.map((q) => ({ question_id: q[0], answer: q[2] === "mc" ? "a" : "first try answer" })) }],

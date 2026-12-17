@@ -104,6 +104,27 @@ test("marked and sent back to fix: the mark stands and the reading is to do agai
   assert.ok(after.handed.has("R10") && after.grades.has("R10"));
 });
 
+test("a fixed and re-marked reading shows both attempts, and skills use the first", () => {
+  const first = grade("k1", "R11", "2026-12-02T10:00:00Z", { marks_awarded: 6, fix: { questions: ["q1"], note: "", at: "2026-12-02T10:00:00Z" } });
+  const second = grade("k2", "R11", "2026-12-04T10:00:00Z", { marks_awarded: 9, fix_of: "k1" });
+  const s = shapeMarks({ grades: [first, second], subs: [sub("k1", "R11", "2026-12-01T09:00:00Z"), sub("k2", "R11", "2026-12-03T09:00:00Z")] });
+  const g = s.grades.get("R11");
+  assert.equal(g.marks_awarded, 9);
+  assert.equal(g.attempt, 2);
+  assert.equal(g.first.marks_awarded, 6);
+  assert.equal(s.skillGrades.length, 1);
+  assert.equal(s.skillGrades[0].marks_awarded, 6);
+  assert.equal(s.skillGrades[0].when, "2026-12-01T09:00:00Z");
+  assert.ok(!s.returned.has("R11"));
+});
+
+test("a first attempt has no second mark", () => {
+  const s = shapeMarks({ grades: [grade("m1", "R12", "2026-12-02T10:00:00Z")], subs: [sub("m1", "R12", "2026-12-01T09:00:00Z")] });
+  assert.equal(s.grades.get("R12").attempt, undefined);
+  assert.equal(s.grades.get("R12").first, undefined);
+  assert.equal(s.skillGrades[0].submission_id, "m1");
+});
+
 test("nothing at all is fine", () => {
   const s = shapeMarks();
   assert.equal(s.grades.size + s.handed.size + s.subs.size + s.cloud.size + s.work.size + s.returned.size, 0);

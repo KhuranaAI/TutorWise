@@ -17,6 +17,20 @@
 //   subs      Map(submission id -> hand-in)
 //   returned  Map(reading id -> { note, at, sub })   sent back to work on again;
 //             with fix: true, questions, grade when it was marked and sent back to fix
+//   skillGrades  one grade per reading for the skill levels: the first attempt
+//
+// A reading the student fixed and handed in again has two marks. The newest
+// grade in `grades` then carries .first (the first attempt's grade) and
+// .attempt (2, or 3 for a fix of a fix). Skill levels use the first attempt,
+// so fixing an answer after seeing the tutor's marks does not raise a level.
+
+// The first attempt behind a grade: follow fix_of back to the start.
+// byId is Map(submission id -> grade). Returns the grade itself when it is a first attempt.
+export function firstAttempt(g, byId) {
+  let cur = g, steps = 0;
+  while (cur && cur.fix_of && byId.has(cur.fix_of) && steps < 10) { cur = byId.get(cur.fix_of); steps += 1; }
+  return { first: cur || g, attempt: steps + 1 };
+}
 
 export function shapeMarks({ work = [], grades = [], subs = [], cloud = [], handedHere = [] } = {}) {
   const out = { work: new Map(), cloud: new Map(), grades: new Map(), handed: new Set(handedHere || []), subs: new Map(), returned: new Map() };
@@ -25,9 +39,11 @@ export function shapeMarks({ work = [], grades = [], subs = [], cloud = [], hand
   for (const x of cloud || []) if (x && x.kind === "regular" && x.module_id) out.cloud.set(x.module_id, x);
 
   const sentBack = new Map(); // hand-in id -> the tutor's "work on this again" record
+  const marked = new Map();   // hand-in id -> its grade (every attempt)
   for (const x of grades || []) {
     if (!x || !x.module_id || !x.submission_id) continue;
     if (x.status === "returned") { sentBack.set(x.submission_id, x); continue; }
+    marked.set(x.submission_id, x);
     const old = out.grades.get(x.module_id);
     if (!old || String(x.graded_at || "") > String(old.graded_at || "")) out.grades.set(x.module_id, x);
   }
@@ -63,6 +79,13 @@ export function shapeMarks({ work = [], grades = [], subs = [], cloud = [], hand
   }
 
   // Levels follow the order the work was done in, not the order it was marked in.
-  for (const x of out.grades.values()) x.when = (out.subs.get(x.submission_id) || {}).submitted_at || x.graded_at;
+  const whenOf = (x) => (out.subs.get(x.submission_id) || {}).submitted_at || x.graded_at;
+  out.skillGrades = [];
+  for (const x of out.grades.values()) {
+    x.when = whenOf(x);
+    const { first, attempt } = firstAttempt(x, marked);
+    if (attempt > 1) { x.first = first; x.attempt = attempt; first.when = whenOf(first); }
+    out.skillGrades.push(first);
+  }
   return out;
 }

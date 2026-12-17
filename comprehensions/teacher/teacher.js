@@ -95,6 +95,9 @@ const S = {
   modMarks: [],           // moduleMarks: the tutor's marks on module work, newest first
   modMark: null,          // the module Mark panel while it is open: {id: moduleWork id, note}
   liveOpen: null,         // progress doc id expanded on the Live now tab
+  liveNotes: true,        // show the answer notes in the open Live card
+  liveKept: new Set(),    // which notes are unfolded in the open Live card
+  keyWait: new Map(),     // module_id -> null (loading) | false (no key), for the Live tab
   tab: "live",
   filter: "tomark",
   open: null,             // submission_id being marked
@@ -167,6 +170,16 @@ if (window.TW_DEMO) {
   S.progress = new Map([["demo__" + g5[12], { student_id: "s1", student_name: "Demo Student", kind: "regular", module_id: g5[12], title: S.catalog.byId.get(g5[12]).title,
     answered: 3, total: S.catalog.byId.get(g5[12]).q.length, done: false, updated_at: { toMillis: () => Date.now() - 26 * 3600 * 1000 },
     answers: Object.fromEntries(S.catalog.byId.get(g5[12]).q.slice(0, 4).map((q, j) => [q[0], j === 3 ? "" : q[2] === "mc" ? "c" : "A made-up unfinished answer."])) }]]);
+  // The reading open on the Live tab: made-up questions and a made-up key, so
+  // the preview shows the tutor's answer notes.
+  const lm = S.catalog.byId.get(g5[12]);
+  S.full.set(lm.id, { module_id: lm.id, questions: lm.q.map((q) => (q[2] === "mc"
+    ? { question_id: q[0], number: q[1], type: "multiple_choice", text: "A made-up multiple-choice question.", options: ["a", "b", "c", "d"].map((o) => ({ key: o, text: `Choice ${o}` })) }
+    : { question_id: q[0], number: q[1], type: "short_answer", text: "A made-up written question." })) });
+  S.answerKeys.set(lm.id, { module_id: lm.id, questions: lm.q.map((q) => (q[2] === "mc"
+    ? { question_id: q[0], number: q[1], type: "multiple_choice", marks: q[3], correct_option: "b", options: ["a", "b", "c", "d"].map((o) => ({ key: o, text: `Choice ${o}` })), evidence_paragraphs: [2] }
+    : { question_id: q[0], number: q[1], type: "short_answer", marks: q[3], model_answer: "A made-up model answer.", evidence_paragraphs: [1],
+        marking_criteria: Array.from({ length: Math.min(q[3], 3) }, (_, n) => point(n)), grading_notes: "Made-up marking notes." })) });
   S.keys.get("AAAA").skillModules = ["mainidea"];
   S.work = new Map([["demo__mainidea", { student_id: "s1", student_name: "Demo Student", module: "mainidea", progress: 33, label: "3 of 9 story rounds finished", uid: "demo", updated_at: { toMillis: () => Date.now() - 3 * 3600 * 1000 } }]]);
   S.modMarks = [{ uid: "demo", student_id: "s1", module: "mainidea", status: "feedback", note: "Good start on the story rounds. Use the topic sentence in round 3.", progress: 20, at: new Date(Date.now() - 2 * 86400000).toISOString() }];
@@ -317,6 +330,17 @@ setInterval(() => {
   if (S.tab === "live" && !S.liveOpen) render("progress"); else renderTabs();
 }, 10000);
 
+// The newest thing this student is working on (not handed in), as [progress id, doc].
+function liveFor(studentId) {
+  let best = null;
+  for (const [pid, p] of S.progress) {
+    if (p.student_id !== studentId || p.done) continue;
+    if (!best || msAgo(p) < msAgo(best[1])) best = [pid, p];
+  }
+  return best;
+}
+function openLive(pid) { S.tab = "live"; S.liveOpen = pid; S.liveKept.clear(); S.student = null; render(); window.scrollTo(0, 0); }
+
 function liveStatus(p) {
   if (p.done) return { label: "Finished", cls: "st-done" };
   const ms = msAgo(p);
@@ -330,7 +354,7 @@ function renderLive() {
     .sort((a, b) => msAgo(a[1]) - msAgo(b[1]));
   app.replaceChildren(h("section", { class: "panel" },
     h("div", { class: "panel-head" }, h("h1", {}, "Live now"),
-      h("p", { class: "muted" }, "Updates by itself. Active means the student did something in the last 2 minutes. Tap a student to see their answers.")),
+      h("p", { class: "muted" }, "Updates by itself. Active means the student did something in the last 2 minutes. Tap a student to see their page as they write, with your answer notes under each question.")),
     rows.length
       ? h("div", { class: "live-list" }, rows.map(([id, p]) => liveCard(id, p)))
       : h("p", { class: "empty" }, "Nobody has worked in the last week. When a student opens a reading, they appear here.")));
@@ -342,7 +366,7 @@ function liveCard(id, p) {
   const pct = p.total ? Math.round((100 * (p.answered || 0)) / p.total) : 0;
   const ev = p.events || [];
   const first = ev.filter((e) => e.first).length;
-  const toggle = () => { S.liveOpen = open ? null : id; render(); };
+  const toggle = () => { S.liveOpen = open ? null : id; S.liveKept.clear(); render(); };
   return h("article", { class: `live-card${open ? " open" : ""}` },
     h("button", { type: "button", class: "live-head", "aria-expanded": String(open), onclick: toggle },
       h("span", { class: "live-name" }, p.student_name, p.kind === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null),
@@ -355,21 +379,88 @@ function liveCard(id, p) {
     open ? liveDetail(p) : null);
 }
 
+// The answer key for a reading, for the tutor's notes on the Live tab. Loads
+// once, then redraws the Live tab. null while loading, false when there is none.
+function liveKey(id) {
+  if (S.answerKeys.has(id)) return S.answerKeys.get(id);
+  if (S.keyWait.has(id)) return S.keyWait.get(id);
+  S.keyWait.set(id, null);
+  getDoc(doc(db, "answerKeys", id))
+    .then((d) => { if (d.exists()) S.answerKeys.set(id, d.data()); else S.keyWait.set(id, false); if (S.tab === "live") render(); })
+    .catch((e) => { console.warn(e); S.keyWait.set(id, false); if (S.tab === "live") render(); });
+  return null;
+}
+
+// A <details> that stays open across the Live tab's redraws (the tab redraws
+// every time the student types).
+function keepOpen(id, summary, ...kids) {
+  return h("details", { open: S.liveKept.has(id), ontoggle: (e) => { if (e.target.open) S.liveKept.add(id); else S.liveKept.delete(id); } },
+    h("summary", {}, summary), kids);
+}
+
+// What a good answer has, for the tutor only: enough to guide the student's
+// thinking without reading out the answer.
+function liveNotes(kq) {
+  if (!kq) return null;
+  if (kq.type === "multiple_choice") {
+    const o = (kq.options || []).find((x) => x.key === kq.correct_option);
+    return h("div", { class: "live-notes" },
+      h("p", { class: "live-notes-head" }, "Answer notes (only you see this)"),
+      h("p", {}, h("strong", {}, "Right answer: "), o ? `${o.key}. ${o.text}` : String(kq.correct_option || "?")),
+      kq.evidence_paragraphs?.length ? h("p", { class: "muted" }, `Look in paragraph ${kq.evidence_paragraphs.join(", ")}`) : null);
+  }
+  const pts = kq.marking_criteria || [];
+  return h("div", { class: "live-notes" },
+    h("p", { class: "live-notes-head" }, `Answer notes (only you see this) · ${kq.marks} mark${kq.marks === 1 ? "" : "s"}`),
+    pts.length ? [h("p", {}, h("strong", {}, "A full answer has:")), h("ul", {}, pts.map((c) => h("li", {}, c.criterion)))] : null,
+    kq.evidence_paragraphs?.length ? h("p", { class: "muted" }, `Look in paragraph ${kq.evidence_paragraphs.join(", ")}`) : null,
+    kq.model_answer ? keepOpen(`${kq.question_id}:model`, "Model answer", h("p", {}, kq.model_answer)) : null,
+    kq.grading_notes ? keepOpen(`${kq.question_id}:notes`, "Marking notes", h("p", {}, kq.grading_notes)) : null);
+}
+
 function liveDetail(p) {
-  const mod = p.kind === "guided" ? null : fullModule(p.module_id);
-  const findQ = (qid) => mod?.questions?.find((x) => x.question_id === qid);
-  const label = (qid) => { const q = findQ(qid); return q ? `${q.number}. ${q.text}` : qid; };
-  const shown = (qid, a) => { const o = findQ(qid)?.options?.find((x) => x.key === a); return o ? `${a}. ${o.text}` : a; };
-  const ans = Object.entries(p.answers || {}).filter(([, a]) => String(a ?? "").trim()); // cleared answers are stored as blank
+  const guided = p.kind === "guided";
+  const mod = guided ? null : fullModule(p.module_id);
+  const key = guided ? null : liveKey(p.module_id);
+  const answers = p.answers || {};
+  const has = (a) => String(a ?? "").trim() !== ""; // cleared answers are stored as blank
   const ev = p.events || [];
+  const notesOn = S.liveNotes !== false;
+  const kq = (qid) => (key && key.questions ? key.questions.find((x) => x.question_id === qid) : null);
+  let body;
+  if (guided) {
+    const ans = Object.entries(answers).filter(([, a]) => has(a));
+    body = ans.length
+      ? ans.map(([k, a]) => h("div", { class: "live-answer" }, h("p", {}, h("strong", {}, k)), h("p", { class: "answer" }, a)))
+      : h("p", { class: "muted" }, "Nothing written yet.");
+  } else if (!mod || !mod.questions) {
+    // The reading has not loaded (or is gone): show what was written, by question id.
+    const ans = Object.entries(answers).filter(([, a]) => has(a));
+    body = ans.length
+      ? ans.map(([k, a]) => h("div", { class: "live-answer" }, h("p", {}, h("strong", {}, k)), h("p", { class: "answer" }, a)))
+      : h("p", { class: "muted" }, mod === null ? "Loading the reading…" : "Nothing written yet.");
+  } else {
+    // Every question in order, like the student's page: the question, what
+    // they have written so far, then the tutor's notes.
+    body = mod.questions.map((q) => {
+      const a = answers[q.question_id];
+      const o = (q.options || []).find((x) => x.key === a);
+      return h("div", { class: `live-answer${has(a) ? "" : " live-blank"}` },
+        h("p", {}, h("strong", {}, `${q.number}. ${q.text}`)),
+        has(a) ? h("p", { class: "answer" }, o ? `${a}. ${o.text}` : a) : h("p", { class: "answer muted" }, "Not answered yet."),
+        notesOn ? liveNotes(kq(q.question_id)) : null);
+    });
+  }
   return h("div", { class: "live-detail" },
-    h("h2", {}, p.kind === "guided" ? "Written answers so far" : "Answers so far"),
-    ans.length
-      ? ans.map(([k, a]) => h("div", { class: "live-answer" },
-          h("p", {}, h("strong", {}, p.kind === "guided" ? k : label(k))),
-          h("p", { class: "answer" }, p.kind === "guided" ? a : shown(k, a))))
-      : h("p", { class: "muted" }, "Nothing written yet."),
-    p.kind === "guided" && ev.length ? [
+    h("div", { class: "live-detail-head" },
+      h("h2", {}, guided ? "Written answers so far" : "Their page right now"),
+      guided ? null : h("label", { class: "live-toggle" },
+        h("input", { type: "checkbox", checked: notesOn, onchange: (e) => { S.liveNotes = e.target.checked; render(); } }),
+        " Show answer notes")),
+    !guided && notesOn && key === null ? h("p", { class: "muted" }, "Loading the answer notes…") : null,
+    !guided && notesOn && key === false ? h("p", { class: "muted" }, "No answer key is uploaded for this reading, so there are no notes.") : null,
+    body,
+    guided && ev.length ? [
       h("h2", {}, "Each step so far"),
       h("div", { class: "table-wrap" }, h("table", { class: "list" },
         h("thead", {}, h("tr", {}, h("th", {}, "Step"), h("th", {}, "First try"), h("th", {}, "Tries"), h("th", {}, "Help level"), h("th", {}, "Seconds"))),
@@ -490,9 +581,14 @@ async function renderMarking(id) {
     if (!g || g.method === "blank") continue;
     const prior = firstQ && firstQ.get(q.question_id);
     if (prior && prior.status === "graded") {
-      // A fix keeps the first try's score; only the writing is marked again.
-      picks.set(q.question_id, { score: prior.score, ticks: null, marks: [], level: null, next: "", locked: true, prior });
-      continue;
+      // A second attempt gets its own mark. An answer the student did not
+      // change starts from the first attempt's score; a changed one is marked
+      // fresh. A saved draft of this second mark (g.status graded) wins over both.
+      const before = (from.sub.answers || []).find((a) => a.question_id === q.question_id)?.answer;
+      if (g.status !== "graded" && String(before ?? "") === String(g.answer ?? "")) {
+        picks.set(q.question_id, { score: prior.score, ticks: ticksFor(q, prior.score), marks: [], level: null, next: "" });
+        continue;
+      }
     }
     if (g.status !== "graded") continue;
     const ticks = q.marking_criteria && g.crit ? new Set(pointsOf(q).filter((c) => g.crit[c.id]).map((c) => c.id)) : ticksFor(q, g.score);
@@ -658,7 +754,7 @@ async function renderMarking(id) {
         q.rubric_levels?.length ? h("ul", { class: "levels" }, [...q.rubric_levels].sort((a, b) => b.score - a.score).map((l) => h("li", {}, h("strong", {}, `${l.score}: `), l.descriptor))) : null,
         q.grading_notes ? h("p", { class: "small" }, h("strong", {}, "Notes: "), q.grading_notes) : null) : null);
     panel.append(...[
-      locked ? h("p", { class: "mk-locked" }, `Score from the first try: ${p0.score}/${q.marks}. Mark the writing again.`) : null,
+      firstQ && firstQ.get(q.question_id)?.status === "graded" ? h("p", { class: "mk-locked" }, `First attempt: ${firstQ.get(q.question_id).score}/${q.marks}. Give this second attempt its own score.`) : null,
       h("div", { class: "mk-field" }, h("span", { class: "mk-label" }, "Score"), scoreBtns),
       tickList ? h("div", { class: "mk-field" }, h("span", { class: "mk-label" }, "What earns the marks"), tickList) : null,
       h("div", { class: "mk-field" }, h("span", { class: "mk-label" }, "Writing"), levelBtns),
@@ -809,7 +905,12 @@ async function renderMarking(id) {
     }) };
     const out = { ...result, student_name: sub.student_name, student_id: sub.student_id, released: !draft && result.status === "complete" };
     if (draft) out.draft = true;
-    if (from) out.fix_of = from.sub.submission_id;
+    if (from) {
+      out.fix_of = from.sub.submission_id;
+      // Both marks stay: the student and the tutor see the first and the second attempt.
+      out.attempt = (from.grade.attempt || 1) + 1;
+      out.first = { submission_id: from.sub.submission_id, marks_awarded: from.grade.marks_awarded, total_marks: from.grade.total_marks };
+    }
     if (fix) out.fix = fix;
     return out;
   }
@@ -927,7 +1028,7 @@ async function renderMarking(id) {
         h("div", { class: "mk-finish" }, laterBtn, backBtn, sendBtn)),
       h("p", { class: "mk-status" }, barMsg)),
     h("p", { class: "mk-sub muted" }, `Handed in ${fmtDate(sub.submitted_at)}${minutes != null ? ` · took ${plural(minutes, "minute")}` : ""}`,
-      from ? h("span", { class: "pill pill-wait" }, " Fixed: second try") : null,
+      from ? h("span", { class: "pill pill-wait" }, ` Second attempt · first attempt was ${from.grade.marks_awarded}/${from.grade.total_marks}`) : null,
       saved && saved.draft ? h("span", { class: "pill pill-wait" }, " Draft: not sent yet") : null,
       wasSent ? h("span", { class: "pill" }, saved.fix ? " Sent back to fix" : " Sent to student") : null),
     sentBack ? h("p", { class: "mq-copied" }, `Sent back to the student${sentBack.at ? ` on ${fmtDate(sentBack.at)}` : ""}${sentBack.note ? `: "${sentBack.note}"` : ""}. Waiting for them to hand in again.`) : null,
@@ -1116,7 +1217,14 @@ function studentData(k) {
     const old = latest.get(s.module_id);
     if (!old || String(g.graded_at || "") > String(old.graded_at || "")) latest.set(s.module_id, g);
   }
-  const grades = [...latest.values()];
+  // Skill levels use the first attempt at each reading, so a fix made after
+  // seeing the marks does not raise a level (same rule as ../marks.js).
+  const firstOf = (g) => {
+    let cur = g, n = 0;
+    while (cur.fix_of && n < 10) { const b = S.grades.get(cur.fix_of); if (!b || b.status === "returned") break; cur = b; n += 1; }
+    return n ? { ...cur, when: subs.find((x) => x.submission_id === cur.submission_id)?.submitted_at || cur.graded_at } : g;
+  };
+  const grades = [...latest.values()].map(firstOf);
   const stats = skillStats(grades, S.catalog);
   const newest = new Map(); // reading -> newest hand-in
   for (const s of subs) { const o = newest.get(s.module_id); if (!o || String(s.submitted_at || "") > String(o.submitted_at || "")) newest.set(s.module_id, s); }
@@ -1166,6 +1274,7 @@ function renderStudents() {
               h("span", { class: "stu-name" }, k.studentName,
                 h("span", { class: "muted small" }, officeNo(k) ? `${officeNo(k)} · ` : "", k.username ? `@${k.username}` : "no login yet", d.grade ? ` · Grade ${d.grade}` : "")),
               k.mode === "guided" ? h("span", { class: "pill-guided" }, "Guided") : null,
+              (() => { const lv = liveFor(k.studentId); return lv && msAgo(lv[1]) < ACTIVE_MS ? h("span", { class: "status st-live" }, "Working now") : null; })(),
               !k.active ? h("span", { class: "status st-off" }, "Off") : null),
             h("span", { class: "stu-nums" },
               h("span", {}, h("strong", {}, `${done}/${total}`), " readings done"),
@@ -1438,7 +1547,11 @@ function renderProfile(id) {
     h("div", { class: "prof-id" },
       h("h1", {}, k.studentName),
       h("p", { class: "muted" }, officeNo(k) ? `${officeNo(k)} · ` : "", k.username ? `Signs in as ${k.username}` : "No login yet", d.grade ? ` · working at Grade ${d.grade}` : "",
-        d.live ? ` · last active ${agoText(msAgo(d.live))}` : "")),
+        d.live ? ` · last active ${agoText(msAgo(d.live))}` : ""),
+      (() => { const lv = liveFor(k.studentId); return lv
+        ? h("p", {}, h("button", { type: "button", class: "btn-primary", onclick: () => openLive(lv[0]) }, "Live: see their page now"),
+            h("span", { class: "muted small" }, ` ${S.modules.has(lv[1].module_id) ? moduleTitle(lv[1].module_id) : lv[1].title || ""} · ${agoText(msAgo(lv[1]))}`))
+        : h("p", { class: "muted small" }, "Live: nothing open right now. When they open a reading, a Live button shows here."); })()),
     h("div", { class: "prof-stats" },
       h("div", { class: "pstat" }, h("strong", {}, `${done}/${assigned.length}`), h("span", {}, "readings done")),
       h("div", { class: "pstat" }, h("strong", {}, d.stats.overall.pct == null ? "–" : `${d.stats.overall.pct}%`), h("span", {}, "average")),
@@ -1535,7 +1648,7 @@ function renderProfile(id) {
         return h("tr", {},
           h("td", {}, numbered(m)),
           h("td", {}, m.grade ? String(m.grade) : ""),
-          h("td", {}, st === "marked" ? lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)
+          h("td", {}, st === "marked" ? [g.first ? h("span", { class: "muted small" }, `First ${g.first.marks_awarded}/${g.first.total_marks} · second `) : null, lvPill(Math.round((100 * g.marks_awarded) / g.total_marks), `${g.marks_awarded}/${g.total_marks}`)]
             : st === "handed" ? h("span", { class: "status st-new" }, "To mark")
             : d.returned.has(m.id) && !w ? h("span", { class: "status st-off" }, "Sent back · not handed in again yet")
             : w ? h("span", { class: "status st-live" }, `${d.returned.has(m.id) ? "Trying again" : "In progress"} · ${w.answered} of ${w.p.total || m.q.length} answered · ${agoText(msAgo(w.p))}`)

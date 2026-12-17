@@ -163,3 +163,15 @@ body.signed-out .topbar .brand img { filter: brightness(0) invert(1); }
 .module-fb-head { font-size: .85rem; font-weight: 700; color: var(--navy); }
 .module-fb.fix .module-fb-head { color: var(--pen, #c0392b); }
 .module-fb-note { font-family: "Caveat", cursive; font-size: 1.25rem; line-height: 1.2; color: var(--pen, #c0392b); }
+
+/* Two attempts, and a paper sent back to fix: feedback sits above each question. */
+.attempts { display: block; margin: 4px 0 0; font-size: .92rem; font-weight: 700; color: var(--heading); }
+.back-mark { font-size: 1.1rem; }
+.back-mark b { font: 700 1.7rem/1 "Caveat", "Segoe Print", cursive; color: var(--pen, #c62828); margin-left: 4px; }
+.paper-note { margin: 22px 0 8px; padding: 10px 14px; background: var(--paper, #fff); border: 1px solid var(--warn-line); border-left: 5px solid var(--pen, #c62828); border-radius: 10px; color: var(--ink); }
+.paper-note.ok { border-left-color: #2e7d32; }
+.paper-note p { margin: 4px 0 0; }
+.paper-note-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 0; }
+.paper-note-score { font: 700 1.5rem/1 "Caveat", "Segoe Print", cursive; color: var(--pen, #c62828); }
+.paper-note.ok .paper-note-score { color: #2e7d32; }
+.paper-note + .question, .paper-note + .section-h { margin-top: 0; }
