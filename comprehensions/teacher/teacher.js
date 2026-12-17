@@ -484,7 +484,7 @@ function renderHandins() {
       h("div", { class: "chips" }, chip("tomark", "To mark"), chip("all", `All (${S.subs.length})`))),
     rows.length
       ? h("div", { class: "table-wrap" }, h("table", { class: "list" },
-          h("thead", {}, h("tr", {}, h("th", {}, "Handed in"), h("th", {}, "Student"), h("th", {}, "Reading"), h("th", {}, "Mark"))),
+          h("thead", {}, h("tr", {}, h("th", {}, "Handed in"), h("th", {}, "Student"), h("th", {}, "Reading"), h("th", {}, "Mark"), h("th", {}, ""))),
           h("tbody", {}, rows.map((s) => {
             const st = statusOf(s);
             return h("tr", { class: `clickable hi-row hi-${st.cls}`, tabindex: "0",
@@ -493,7 +493,9 @@ function renderHandins() {
               h("td", { class: "nowrap" }, fmtDate(s.submitted_at)),
               h("td", {}, s.student_name),
               h("td", {}, moduleTitle(s.module_id)),
-              h("td", {}, h("span", { class: `status ${st.cls}` }, st.label)));
+              h("td", {}, h("span", { class: `status ${st.cls}` }, st.label)),
+              h("td", { class: "nowrap" }, st.todo ? h("button", { type: "button", class: "btn-mini",
+                onclick: (e) => { e.stopPropagation(); sendBackUnmarked(s); }, onkeydown: (e) => e.stopPropagation() }, "Send back") : null));
           }))))
       : h("p", { class: "empty" }, S.filter === "all"
           ? "No hand-ins yet. They appear here as soon as a student hands in."
@@ -522,6 +524,24 @@ function fixedFrom(sub) {
 
 const NOT_CHECKED_NOTE = "Check your work before handing it in: fix your spelling, capitals and punctuation, then hand it in again.";
 const FIX_NOTE = "Fix the circled and highlighted parts, then hand it in again.";
+
+// Send a hand-in straight back from the Hand-ins list, without opening or
+// marking it. The student gets the note, keeps their answers and hands it in
+// again. Same record as "Send back without marking" on the marking page.
+async function sendBackUnmarked(sub) {
+  const note = prompt(`Send this back to ${sub.student_name} without marking it?\n\nNote to the student:`, NOT_CHECKED_NOTE);
+  if (note === null) return; // cancelled
+  const now = new Date().toISOString();
+  // No questions are stored: the student can read this record, so it must not carry the marking guide.
+  const rec = { schema: RESULT_SCHEMA, status: "returned", released: true, questions: [],
+    module_id: sub.module_id, resource_id: sub.resource_id ?? null, submission_id: sub.submission_id, graded_at: now,
+    returned: { note: note.trim() || NOT_CHECKED_NOTE, at: now }, student_name: sub.student_name, student_id: sub.student_id };
+  try {
+    if (window.TW_DEMO) S.grades.set(sub.submission_id, rec); // preview: nothing is saved
+    else await setDoc(doc(db, "grades", sub.submission_id), { ...rec, marked_by: S.user.email, marked_at: serverTimestamp() });
+    render();
+  } catch (e) { console.error(e); alert("Couldn't send it back. Check your connection and try again."); }
+}
 
 // Layout preview only: a made-up AI reply in the same shape as the real one.
 function demoAi(key, byQ) {
@@ -983,7 +1003,7 @@ async function renderMarking(id) {
     });
     const note = h("input", { type: "text", class: "mk-next", maxlength: "200", value: mode === "redo" ? NOT_CHECKED_NOTE : FIX_NOTE, "aria-label": "Note to the student" });
     backPanel.replaceChildren(
-      h("div", { class: "mk-fix-head" }, h("strong", {}, mode === "redo" ? "Not checked: send back to redo" : "Marked: needs corrections"),
+      h("div", { class: "mk-fix-head" }, h("strong", {}, mode === "redo" ? "Send back without marking" : "Marked: needs corrections"),
         h("button", { type: "button", class: "btn-mini", onclick: () => { backPanel.hidden = true; } }, "Cancel")),
       h("p", { class: "muted small" }, mode === "redo"
         ? "No mark yet. The student checks the whole thing and hands it in again."
@@ -998,7 +1018,7 @@ async function renderMarking(id) {
         if (!qs.length) { barMsg.textContent = "Pick at least one answer to fix."; btn.disabled = false; return; }
         if (await send({ questions: qs, note: note.value.trim() || FIX_NOTE, at: new Date().toISOString() })) leave();
         else btn.disabled = false;
-      } }, mode === "redo" ? "Send back to redo" : "Send mark and corrections"));
+      } }, mode === "redo" ? "Send back" : "Send mark and corrections"));
     backPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   async function notChecked(note) {
@@ -1014,7 +1034,7 @@ async function renderMarking(id) {
     catch (e) { console.error(e); barMsg.textContent = "Couldn't send it back. Check your connection and try again."; }
   }
   const backBtn = h("button", { type: "button", class: "btn-primary", onclick: () => openSendBack("fix") }, "Marked: needs corrections");
-  const redoBtn = h("button", { type: "button", class: "btn-link", onclick: () => openSendBack("redo") }, "Not checked? Send back to redo");
+  const redoBtn = h("button", { type: "button", class: "btn-secondary", onclick: () => openSendBack("redo") }, "Send back without marking");
 
   const minutes = sub.started_at && sub.submitted_at ? Math.round((new Date(sub.submitted_at) - new Date(sub.started_at)) / 60000) : null;
   app.replaceChildren(h("section", { class: "panel marking2" },
